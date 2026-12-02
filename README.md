@@ -1,14 +1,23 @@
+<div align="center">
+
 # ECERankings.org
 
+*Metrics-based rankings of academic research output modeled on [CSRankings](https://csrankings.org), built on [OpenAlex](https://openalex.org), [Crossref](https://www.crossref.org), and publisher proceedings.*
+
+![License](https://img.shields.io/badge/license-MIT-lightgrey?style=flat-square)
 ![Views](https://komarev.com/ghpvc/?username=eding42-ecerankings&label=Views&color=1f6feb&style=flat-square)
 
-Metrics-based rankings of academic research output modeled on [CSRankings](https://csrankings.org), built on [OpenAlex](https://openalex.org), [Crossref](https://www.crossref.org), and publisher proceedings. Ranking math runs in the browser over precomputed static JSON.
+</div>
 
-| Site | Scope | Credited sectors |
-|---|---|---|
-| [ECERankings](https://ecerankings.eding.dev/) | ECE journals & conferences | `education` |
-| [BiologyRankings](https://ecerankings.eding.dev/biology/) | Biosciences & biomedical journals | `education` |
-| [EarthSpaceRankings](https://ecerankings.eding.dev/earth-space/) | Astronomy, planetary, geo & climate | `education`, `facility`, `government`, `nonprofit` |
+---
+
+Ranking math runs in the browser over precomputed static JSON:
+
+| Site | Scope | Venues | Institutions | Area-year entries |
+|---|---|---:|---:|---:|
+| [ECERankings](https://ecerankings.eding.dev/) | ECE journals & conferences | 19 areas · 67 venues | 9,327 | 206,271 |
+| [BiologyRankings](https://ecerankings.eding.dev/biology/) | Biosciences & biomedical journals | 12 areas · 36 venues | 5,784 | 133,196 |
+| [EarthSpaceRankings](https://ecerankings.eding.dev/earth-space/) | Astronomy, planetary, geo & climate | 4 areas · 27 venues | 10,509 | 132,065 |
 
 Explore presets: [World rankings](https://ecerankings.eding.dev/#region=world) · [Circuits & Devices](https://ecerankings.eding.dev/#areas=circuits,devices) · [Compare Georgia Tech vs. MIT](https://ecerankings.eding.dev/#compare=I130701444,I63966007&view=compare)
 
