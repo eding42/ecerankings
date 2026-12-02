@@ -195,6 +195,14 @@ def list_field_ids(
     return sorted(fields.keys())
 
 
+def parse_field_id(value: str) -> str:
+    """Validate and normalize a field ID or alias for argparse."""
+    try:
+        return get_field(value).id
+    except KeyError as exc:
+        raise argparse.ArgumentTypeError(str(exc)) from exc
+
+
 def add_field_argument(
     parser: argparse.ArgumentParser,
     default: Optional[str] = None,
@@ -210,7 +218,7 @@ def add_field_argument(
     parser.add_argument(
         "--field",
         dest="field",
-        type=str,
+        type=parse_field_id,
         default=default,
         required=required,
         help=help_msg,

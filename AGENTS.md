@@ -7,14 +7,15 @@ Static, OpenAlex/Crossref-based research rankings with a Python data pipeline.
 - Read [docs/methodology.md](docs/methodology.md) before substantive work. Change ranking methodology, area taxonomy, or venue-inclusion policy only with explicit user approval.
 - This file is canonical. `CLAUDE.md` is an `@AGENTS.md` import; edit this file instead.
 - Use existing planning documents for scope/design changes; keep routine progress in chat.
-- When editing skills, synchronize the physical copies under `.agents/skills/`, `.gemini/skills/`, and `.claude/skills/`.
+- When editing skills, edit `.agents/skills/` only (`.gemini/skills/` and `.claude/skills/` symlink there).
 
 ## Working rules
 
 - **Never commit or push without explicit confirmation.** Stage specific paths; never `git add .` or `git add -A`. Permission to push is for a feature/fix branch or PR, not production deployment.
-- Never commit `.env`, `.tmp/`, `data/institutions.json` (the local index), or local settings. Read `OPENALEX_API_KEY` from the ignored root `.env`; never log keys or expose them in public assets.
-- Core pipeline Python uses the standard library. `.venv/` is for optional semantic tools. Keep the static frontend free of runtime dependencies.
-- `.tmp/` is scratch space; permanent fixes, scripts, and release candidates belong outside it.
+- Never commit `.env`, `.tmp/`, `ai_temp/`, `data/reports/`, local settings, or edits to `data/institutions.json` (the tracked local index). Read `OPENALEX_API_KEY` from `.env`; never log keys or expose them in public assets.
+- Core pipeline Python uses Python 3.11+ stdlib only (`python3.12` if default `python3` is older). `.venv/` is for optional semantic tools. Keep the static frontend free of runtime dependencies.
+- Tests: `python3.12 -m unittest discover -s tests -p 'test_*.py'` and `node --test tests/frontend/*.test.mjs tests/test_rank_history.mjs`.
+- `.tmp/` is scratch space; permanent fixes, scripts, and release candidates belong outside it. For multi-phase runs, write a concise `.tmp/<workflow>-handoff.md` (goal, verified decisions, staged paths/hashes/seeds, next command) instead of compacting long threads.
 - **`main` is the live site, and merging to it deploys** (`.github/workflows/deploy.yml`), so merge approval is deploy approval. Deploy only from an up-to-date, clean `main`, never from a feature branch or worktree. The manual fallback uses Wrangler as in [the runbook](docs/refresh-runbook.md), not `cf`.
 - **Always check whether the remote has moved.** Several agents work in parallel and may merge to `main` at any time. Fetch before starting a task, before reporting findings or numbers, and before pushing; check `git rev-list --left-right --count origin/main...HEAD`. Your starting branch and local `main` may be stale: start new work from `origin/main`, and check claims about the public site against the live site. An accepted release lands on `main` through an approved PR; never leave it only on a feature branch.
 - **A clean text merge is not proof.** Before opening a PR, rebuild the branch on current `origin/main`, then run what CI runs (the commands in `.github/workflows/check.yml`) from a clean checkout of the committed files, so files left only in your working tree cannot hide a failure. A required check on the PR re-tests it merged with the latest `main`.
@@ -22,7 +23,7 @@ Static, OpenAlex/Crossref-based research rankings with a Python data pipeline.
 ## Disciplines and shared code
 
 - [data/fields.json](data/fields.json) and [pipeline/fields.py](pipeline/fields.py) define field paths, capabilities, and credit types. Always pass `--field <ece|biology|earth-space>` to `aggregate.py`, `split.py`, `verify.py`, and `package_site.py`.
-- Shared frontend logic belongs in `site/core/`. Discipline sites use thin entrypoints and palette overrides; never copy core implementations into sister sites.
+- Shared frontend logic belongs in `site/core/`. Keep `site/`, `site/biology/`, and `site/earth-space/` as thin entrypoints and palette overrides with no duplicate core files. Visually inspect rendered screenshots for UI, layout, or chart changes (`tests/frontend/responsive.test.mjs` supports `ECE_SCREENSHOTS`).
 - Keep registries and outputs field-specific. ECE and Earth & Space use `cache/`; Biology uses `cache_biosciences/`.
 - Check shared changes against all affected fields, including their configurations; report results, untested cases, and intentional exceptions.
 - Keep collection scoped. Refresh/release reports must identify every field as refreshed, retained, or unassessed. For assessed fields, report source/build dates, verified complete year, missing/partial venue-years, and verification status. A new build is not a data refresh.

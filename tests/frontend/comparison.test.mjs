@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
-const source = readFileSync(new URL('../../site/comparison.js', import.meta.url), 'utf8');
+const source = readFileSync(new URL('../../site/core/comparison.js', import.meta.url), 'utf8');
 const C = await import('data:text/javascript,' + encodeURIComponent(source));
 const data = new Map([
   ['quantum', [{ i: 'A', y: 2020, a: 3, p: 5 }, { i: 'B', y: 2020, a: 1, p: 2 },
@@ -250,7 +250,7 @@ test('the year control is a strip mount point, absent when the range is a single
   assert.doesNotMatch(html, /type="range"/);
   const oneYear = { ...result, sel: { ...result.sel, from: 2022, to: 2022 } };
   assert.doesNotMatch(C.renderComparison({ result: oneYear, ids: ['A', 'B'], institutions, areaById }), /id="compare-year"/);
-  const { denseStart } = await import('../../site/year-strip.js');
+  const { denseStart } = await import('../../site/core/year-strip.js');
   const totals = new Map([[1981, 5], [2001, 150], [2016, 9000], [2025, 12000]]);
   assert.equal(denseStart(totals, 2016), 2016);
   assert.equal(denseStart(totals, 2005), 2005);

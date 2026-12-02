@@ -27,7 +27,7 @@ for every batch. User-authorized model, scope, and concurrency choices persist.
    and 21+. A useful pilot is five papers per available band, including the
    largest byline. Record selection and any undersupplied band. Cover shared,
    column, keyed/multiple-affiliation, and pre-name-mark layouts too.
-3. Render from source PDFs at 300 DPI. If the image viewer reduces a large image
+3. Render from source PDFs at 600 DPI (`RENDER_DPI` in `pipeline/pdf_verify.py`). If the image viewer reduces a large image
    or small marks remain unclear, use overlapping close-ups at readable scale
    with the legend included or paired. Preserve author identity across overlaps.
    New rendering settings must change image/batch identity; never treat an

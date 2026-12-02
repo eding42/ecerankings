@@ -52,13 +52,15 @@ def main() -> None:
         for (v, y) in EDITIONS
         if (args.venue is None or v == args.venue)
         and (args.year is None or y == args.year)
-        and (args.start_year is None or y <= args.start_year)
-        and (args.end_year is None or y >= args.end_year)
+        and (args.start_year is None or y >= args.start_year)
+        and (args.end_year is None or y <= args.end_year)
     ]
     if args.max_editions:
         editions = editions[: args.max_editions]
 
     total = len(editions)
+    succeeded = 0
+    failed: list[tuple[str, int, str]] = []
     for idx, (venue, year) in enumerate(editions, 1):
         print(f"\n{'=' * 60}")
         print(f"[{idx}/{total}] Processing {venue.upper()} {year}")
@@ -79,6 +81,7 @@ def main() -> None:
         ]
         if not run(cmd_mem):
             print(f"Skipping PDF stage for {venue} {year} due to membership error.", file=sys.stderr, flush=True)
+            failed.append((venue, year, "membership"))
             continue
 
         # 2. PDF Download & Text Extraction
@@ -98,10 +101,16 @@ def main() -> None:
         ]
         if not run(cmd_pdf):
             print(f"PDF stage had errors for {venue} {year}.", file=sys.stderr, flush=True)
+            failed.append((venue, year, "pdf"))
             continue
+        succeeded += 1
 
     elapsed = time.monotonic() - t_start
-    print(f"\nAll {total} editions processed in {elapsed / 60:.1f} minutes.", flush=True)
+    print(f"\nProcessed {succeeded}/{total} editions cleanly in {elapsed / 60:.1f} minutes.", flush=True)
+    if failed:
+        summary = ", ".join(f"{v} {y} ({stage})" for v, y, stage in failed)
+        print(f"Failed editions ({len(failed)}): {summary}", file=sys.stderr, flush=True)
+        sys.exit(1)
 
 
 if __name__ == "__main__":

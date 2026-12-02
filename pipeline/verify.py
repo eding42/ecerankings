@@ -1127,6 +1127,8 @@ def main():
     parser.add_argument("--area", type=str, default=None,
                         help="Filter to a single area key (e.g. 'architecture') or 'all'")
     parser.add_argument("--report", action="store_true", help="Write report to data/reports/")
+    parser.add_argument("--max-print", type=int, default=25,
+                        help="Max critical/high findings printed to stdout per severity (0 for unlimited; default: 25)")
     parser.add_argument("--cache-dir", default=None, help="Raw source tree to audit (default: field-specific cache dir)")
     parser.add_argument("--data-dir", default=None, help="Candidate aggregate directory to audit (default: field-specific site data)")
     parser.add_argument("--areas-json", default=None, help="Path to areas registry (default: field-specific areas.json)")
@@ -1217,17 +1219,17 @@ def main():
     # The global audit is the short, credit-ranked list; show it before the
     # per-venue-year findings so it is not buried under them.
     ordered = sorted(all_flags.items(), key=lambda kv: not kv[0].startswith(("Phase 4", "Phase 5")))
-    if total["critical"]:
-        print("\n🔴 CRITICAL:")
-        for phase_name, flags in ordered:
-            for item in flags.get("critical", []):
-                print(f"  {item}")
-
-    if total["high"]:
-        print("\n🟠 HIGH:")
-        for phase_name, flags in ordered:
-            for item in flags.get("high", []):
-                print(f"  {item}")
+    limit = None if args.max_print <= 0 else args.max_print
+    for key, heading in (("critical", "\n🔴 CRITICAL:"), ("high", "\n🟠 HIGH:")):
+        items = [item for _, flags in ordered for item in flags.get(key, [])]
+        if not items:
+            continue
+        print(heading)
+        shown = items if limit is None else items[:limit]
+        for item in shown:
+            print(f"  {item}")
+        if limit is not None and len(items) > limit:
+            print(f"  ... and {len(items) - limit} more {key} findings (pass --max-print 0 or --report)")
 
     if args.report:
         write_report(all_flags, args, global_stats)

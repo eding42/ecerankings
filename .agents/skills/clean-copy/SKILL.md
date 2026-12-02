@@ -61,7 +61,7 @@ they can already see. Keep the consequence, cut the permission slip.
 ## Working style
 
 - Read the string next to what's actually on screen around it — the label, the value, the
-  button. Redundancy is invisible when you read the string alone.
+  button. Redundancy is invisible when you read the string alone. When editing UI copy or layout, inspect a rendered screenshot at desktop and mobile widths before wrapping up.
 - Cut whole clauses, not words. Tightening "Leave this blank to use the default setting for
   your account" into "Leave blank for the default" is a smaller win than noticing which half of
   a two-sentence hint is doing no work.

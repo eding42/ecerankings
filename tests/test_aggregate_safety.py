@@ -112,6 +112,24 @@ class AggregateSafetyTests(unittest.TestCase):
         self.assertIn('Scoped runs require --out', result.stderr)
         self.assertEqual(sentinel.read_bytes(), before)
 
+    def test_unscoped_aggregate_and_split_require_out_or_in_place(self):
+        agg = subprocess.run([sys.executable, str(ROOT / 'pipeline/aggregate.py'), '--all-cached'],
+                             capture_output=True, text=True)
+        self.assertNotEqual(agg.returncode, 0)
+        self.assertIn('--out', agg.stderr)
+
+        spl = subprocess.run([sys.executable, str(ROOT / 'pipeline/split.py')],
+                             capture_output=True, text=True)
+        self.assertNotEqual(spl.returncode, 0)
+        self.assertIn('--out', spl.stderr)
+
+        missing_split = subprocess.run([sys.executable, str(ROOT / 'pipeline/split.py'),
+                                        '--out', str(self.cache / 'missing-split')],
+                                       capture_output=True, text=True)
+        self.assertNotEqual(missing_split.returncode, 0)
+        self.assertIn('Area input not found', missing_split.stderr)
+        self.assertFalse((self.cache / 'missing-split').exists())
+
     def test_lfs_preflight_fails_before_any_output_is_written(self):
         path = self.cache / 'jssc/2025/works.jsonl'
         path.parent.mkdir(parents=True)

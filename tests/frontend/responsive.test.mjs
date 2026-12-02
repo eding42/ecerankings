@@ -203,6 +203,26 @@ for (const name of (process.env.ECE_BROWSERS || 'chromium').split(',')) {
       } finally { await desktop.close(); }
     });
 
+    await t.test('sister sites and coverage page load cleanly at desktop and phone widths', async () => {
+      for (const [slug, url] of [
+        ['coverage', 'http://ece.test/coverage.html'],
+        ['biology', 'http://ece.test/biology/'],
+        ['earth-space', 'http://ece.test/earth-space/'],
+      ]) {
+        const sub = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+        try {
+          await sub.route('http://ece.test/**', serveSite);
+          sub.on('pageerror', (error) => errors.push(`${slug}: ${error.message}`));
+          await sub.goto(url);
+          if (slug !== 'coverage') await ready(sub);
+          await sub.setViewportSize({ width: 390, height: 844 });
+          const overflow = await sub.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+          assert.ok(overflow <= 1, `${slug} overflows at 390px by ${overflow}px`);
+          await screenshot(sub, `${name}-${slug}-390`);
+        } finally { await sub.close(); }
+      }
+    });
+
     await t.test('runtime has no JavaScript errors', () => assert.deepEqual(errors, []));
   });
 }

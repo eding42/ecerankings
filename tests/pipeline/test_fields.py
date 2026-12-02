@@ -99,6 +99,12 @@ class TestFields(unittest.TestCase):
         args = parser.parse_args(["--field", "biology"])
         self.assertEqual(args.field, "biology")
 
+        args = parser.parse_args(["--field", "bio"])
+        self.assertEqual(args.field, "biology")
+
+        with self.assertRaises(SystemExit):
+            parser.parse_args(["--field", "physics"])
+
 
 if __name__ == "__main__":
     unittest.main()

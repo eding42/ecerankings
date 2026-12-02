@@ -219,7 +219,10 @@ Never use `git add -A`. Exclude `.env`, `.tmp/`, `ai_temp/`, local settings,
 `data/institutions.json`, and generated dependency/build directories. State the
 scope, unresolved editions, coverage/credit deltas, and validation results in
 the PR. Commit, push, and merge only at their authorized levels. Confirm the
-accepted release is merged into `main` before packaging a new copy.
+accepted release is merged into `main` before packaging a new copy. When splitting
+phases across sessions, write `.tmp/refresh-handoff.md` with the active field,
+authorization level, verified decisions, staged paths/hashes, audit seeds, and
+next command.
 
 **Before opening a PR.** A conflict-free merge only proves the text combined. Rebuild
 the branch on current `origin/main` (fetch first; the local `main` may be stale),
