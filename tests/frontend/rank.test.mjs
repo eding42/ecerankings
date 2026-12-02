@@ -1,5 +1,5 @@
-// Offline tests for site/rank.js. Run: node --test tests/frontend/rank.test.mjs
-// site/rank.js is an ES module under a non-module package scope, so load it
+// Offline tests for site/core/rank.js. Run: node --test tests/frontend/rank.test.mjs
+// site/core/rank.js is an ES module under a non-module package scope, so load it
 // through a data: URL instead of a plain import.
 
 import { test } from 'node:test';
@@ -10,7 +10,7 @@ import path from 'node:path';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const siteDir = path.join(here, '..', '..', 'site');
-const src = readFileSync(path.join(siteDir, 'rank.js'), 'utf8');
+const src = readFileSync(path.join(siteDir, 'core', 'rank.js'), 'utf8');
 const R = await import('data:text/javascript,' + encodeURIComponent(src));
 
 const inst = {

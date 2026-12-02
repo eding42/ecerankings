@@ -550,7 +550,9 @@ def main():
     parser.add_argument("--areas-json", default=None, help="Path to areas registry (default: field-specific areas.json)")
     parser.add_argument("--credit-types", default=None,
                         help="Comma-separated institution types to credit (default: field-specific credit types)")
-    parser.add_argument("--out", default=None, help="Output directory (required for scoped runs)")
+    parser.add_argument("--out", default=None, help="Output directory (required unless --in-place is passed)")
+    parser.add_argument("--in-place", action="store_true",
+                        help="Allow unscoped runs to write into the field's default output directory")
     args = parser.parse_args()
     if args.workers is not None and args.workers < 1:
         parser.error('--workers must be positive')
@@ -566,12 +568,13 @@ def main():
 
     default_bio_out = os.path.join(REPO_ROOT, "data", "biosciences_aggregates")
     if field_cfg.id == "biology" or field_cfg.has_capability("has_all_insts_mode"):
-        target_out = args.out or default_bio_out
-        output_dir = os.path.realpath(target_out)
         if (args.venue or args.year is not None) and (
-                args.out is None or output_dir == os.path.realpath(default_bio_out)
-                or output_dir == os.path.realpath(field_cfg.site_data_path)):
+                args.out is None or os.path.realpath(args.out) == os.path.realpath(default_bio_out)
+                or os.path.realpath(args.out) == os.path.realpath(field_cfg.site_data_path)):
             parser.error(f"Scoped runs require --out pointing outside {os.path.relpath(default_bio_out, REPO_ROOT)}")
+        if args.out is None and not args.in_place:
+            parser.error(f"Specify --out <dir> (or --in-place to write into {os.path.relpath(default_bio_out, REPO_ROOT)})")
+        target_out = args.out or default_bio_out
         import aggregate_biosciences
         venue_filter = args.venue if args.venue else None
         year_filter = {int(args.year)} if args.year is not None else None
@@ -587,6 +590,8 @@ def main():
     if (args.venue or args.year is not None) and (
             args.out is None or output_dir == os.path.realpath(default_out_dir)):
         parser.error(f"Scoped runs require --out pointing outside {os.path.relpath(default_out_dir, REPO_ROOT)}")
+    if args.out is None and not args.in_place:
+        parser.error(f"Specify --out <dir> (or --in-place to write into {os.path.relpath(default_out_dir, REPO_ROOT)})")
 
     from aggregation_runtime import aggregate_venues, select_executor, store_tables
     if not args.sequential:

@@ -123,13 +123,13 @@ Steps above only resolve and register. Harvesting is a separate step that needs 
   Every venue-year needs a result row: status, counts, SHA-256, and gaps. An HTTP failure is a failure, never an empty result. Promotion into the live cache (`prepare_refresh.py` / `promote_release.py`) is a separate, user-approved step.
 - **After harvest:**
   1. `backfill_openalex.py`, for Crossref- and Semantic-Scholar-sourced works;
-  2. the `adjudicate-affiliations` skill, for new raw strings: `python3 pipeline/adjudication.py queue --cache-dir <staged> --only-unmapped`;
-  3. the `verify-data` skill with `--cache-dir <staged>`.
-- **Report what was actually harvested:** venue, years, work counts, which tool handled each year, and coverage. Not just "done".
+  2. the `adjudicate-affiliations` skill, for new raw strings: `python3.12 pipeline/adjudication.py queue --cache-dir <staged> --only-unmapped`;
+  3. the `verify-data` skill with `--field <id> --cache-dir <staged>`.
+- **Report what was actually harvested:** venue, years, work counts, which tool handled each year, and coverage. Not just "done". When handing off to adjudication or verification in a new session, write `.tmp/collect-<scope>-handoff.md` with staged paths, hashes, and unresolved gaps.
 
 ## Hard rules
 
 - Scope stays the requested venues. Put ambiguity in "Needs human review"; don't block and don't guess.
 - Only paper-specific affiliation evidence is ever credited.
 - One writer per file: workers return proposals, and one integrator writes the registry.
-- Never commit or push. Stage changes and summarize them for the user (see CLAUDE.md).
+- Never commit or push without confirmation (see `AGENTS.md`).

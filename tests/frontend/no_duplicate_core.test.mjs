@@ -28,39 +28,43 @@ test('shared core engine exists and exports lifecycle primitives', async () => {
   assert.ok(engine.app && typeof engine.app === 'object', 'app state object must be exported');
 });
 
-test('sister sites do not duplicate core engine files', () => {
-  for (const site of ['biology', 'earth-space']) {
+test('root site and sister sites do not duplicate core engine files', () => {
+  for (const site of ['', 'biology', 'earth-space']) {
     for (const file of CORE_ENGINE_FILES) {
-      const duplicatePath = path.join(siteDir, site, file);
+      const duplicatePath = site ? path.join(siteDir, site, file) : path.join(siteDir, file);
       assert.ok(
         !existsSync(duplicatePath),
-        `site/${site}/${file} must not exist (should use shared site/core/${file})`
+        `${site ? `site/${site}` : 'site'}/${file} must not exist (use shared site/core/${file})`
       );
     }
   }
 });
 
-test('site entrypoints are thin wrappers under 60 lines', () => {
+test('site entrypoints delegate to core/engine.js without duplicating ranking logic', () => {
   const entrypoints = [
-    { rel: 'main.js', fieldId: 'ece' },
-    { rel: 'biology/main.js', fieldId: 'biology' },
-    { rel: 'earth-space/main.js', fieldId: 'earth-space' },
+    { rel: 'main.js', fieldId: 'ece', coreImport: './core/engine.js' },
+    { rel: 'biology/main.js', fieldId: 'biology', coreImport: '../core/engine.js' },
+    { rel: 'earth-space/main.js', fieldId: 'earth-space', coreImport: '../core/engine.js' },
   ];
 
-  for (const { rel, fieldId } of entrypoints) {
+  for (const { rel, fieldId, coreImport } of entrypoints) {
     const fullPath = path.join(siteDir, rel);
     assert.ok(existsSync(fullPath), `${rel} must exist`);
     const content = readFileSync(fullPath, 'utf8');
-    const lines = content.split('\n').filter((l) => l.trim().length > 0);
     assert.ok(
-      lines.length < 60,
-      `${rel} should be a thin wrapper under 60 non-empty lines (found ${lines.length})`
+      content.includes(coreImport),
+      `${rel} must import the shared engine from '${coreImport}'`
     );
-    assert.match(content, /initRankingsApp/, `${rel} must import and invoke initRankingsApp`);
+    assert.match(content, /initRankingsApp/, `${rel} must invoke initRankingsApp`);
     assert.match(
       content,
       new RegExp(`fieldId:\\s*['"]${fieldId}['"]`),
       `${rel} must configure fieldId '${fieldId}'`
+    );
+    assert.doesNotMatch(
+      content,
+      /\bfunction\s+(computeRankings|computeAnnualRanks|renderComparison|createYearStrip)\b/,
+      `${rel} must not re-implement core ranking or chart helpers`
     );
   }
 });

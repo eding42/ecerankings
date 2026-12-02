@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { coverageSummary } from '../../pipeline/prerender_site.mjs';
-import { cellState, renderCoverage, shortName } from '../../site/coverage.js';
+import { cellState, renderCoverage, shortName } from '../../site/core/coverage.js';
 
 const registry = { areas: { eda: { name: 'EDA', default_on: true, venues: [
   { key: 'conf', kind: 'conference', display: 'Example Conference (EXC)',

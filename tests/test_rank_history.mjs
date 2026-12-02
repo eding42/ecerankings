@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import vm from 'node:vm';
-import * as history from '../site/rank-history.js';
-import * as ranking from '../site/rank.js';
+import * as history from '../site/core/rank-history.js';
+import * as ranking from '../site/core/rank.js';
 import * as faculty from '../site/core/faculty.js';
 
 const mainSource = readFileSync(new URL('../site/core/engine.js', import.meta.url), 'utf8');

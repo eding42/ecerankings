@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Write the default ranking into site/index.html, so the institution names
 // are in the page before any script runs, plus one page per ranked institution
-// under site/institution/ and the sitemap that lists them. Uses site/rank.js,
+// under site/institution/ and the sitemap that lists them. Uses site/core/rank.js,
 // so the numbers are the ones the browser computes for the default selection.
 //
 //   node pipeline/prerender_site.mjs           rewrite the generated files
@@ -160,8 +160,8 @@ export async function build(siteDir = path.join(ROOT, 'site')) {
   const read = (rel) => readFileSync(path.join(siteDir, rel));
   const json = (rel) => JSON.parse(read(rel).toString('utf8'));
   const load = (rel) => import('data:text/javascript,' + encodeURIComponent(read(rel).toString('utf8')));
-  const R = await load('rank.js');
-  const H = await load('rank-history.js');
+  const R = await load('core/rank.js');
+  const H = await load('core/rank-history.js');
 
   const manifestBytes = read('data/manifest.json');
   const manifest = JSON.parse(manifestBytes.toString('utf8'));

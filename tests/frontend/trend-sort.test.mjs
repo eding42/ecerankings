@@ -1,6 +1,6 @@
 // Offline tests for sorting the ranking table by trend movement.
 // Run: node --test tests/frontend/trend-sort.test.mjs
-// site/rank.js is an ES module under a non-module package scope, so load it
+// site/core/rank.js is an ES module under a non-module package scope, so load it
 // through a data: URL instead of a plain import.
 
 import { test } from 'node:test';
@@ -9,12 +9,12 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import vm from 'node:vm';
-import * as history from '../../site/rank-history.js';
+import * as history from '../../site/core/rank-history.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(here, '..', '..');
 const siteDir = path.join(root, 'site');
-const src = readFileSync(path.join(siteDir, 'rank.js'), 'utf8');
+const src = readFileSync(path.join(siteDir, 'core', 'rank.js'), 'utf8');
 const R = await import('data:text/javascript,' + encodeURIComponent(src));
 
 const rows = [
