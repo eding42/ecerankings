@@ -1,0 +1,71 @@
+== traps (./data/adjudication-traps.csv): 0
+  0 pass, 0 fail
+== variants of one string mapped to different institutions (at least one credited as education)
+  'universite paris saclay cnrs centralesupelec laboratoire des': [auto] 'Universite Paris-Saclay, CNRS,'->Laboratoire des signaux et sys; [auto] 'Universite Paris-Saclay, CNRS,'->Laboratoire des signaux et sys; [auto] 'Université Paris-Saclay, CNRS,'->Laboratoire des signaux et sys; [auto] 'Université Paris-Saclay, CNRS,'->Laboratoire des signaux et sys
+  'cea leti minatec campus grenoble france': [auto] 'CEA LETI Minatec Campus, Greno'->Université Pierre Mendès Franc; [auto] 'CEA, LETI Minatec Campus, Gren'->Université Pierre Mendès Franc; [auto] 'CEA, LETI, MINATEC Campus, Gre'->Laboratoire d'Électronique des; [auto] 'CEA-LETI, Minatec Campus, Gren'->Laboratoire d'Électronique des
+  'ecole polytechnique federale de lausanne': [auto] 'Ecole Polytechnique Federale d'->École Polytechnique Fédérale d; [auto] 'Ecole Polytechnique Fédérale d'->École Polytechnique Fédérale d; [auto] 'Ecole polytechnique fédérale d'->École Polytechnique Fédérale d; [auto] 'École Polytechnique Fédérale d'->École Polytechnique Fédérale d
+  'inria universite cote d azur': [auto] "Inria - Universite Cote d' Azu"->Centre Inria d'Université Côte; [auto] 'Inria - Universite Cote d’ Azu'->Centre Inria d'Université Côte; [auto] "Inria - Universite Côte d' Azu"->Centre Inria d'Université Côte; [auto] 'Inria - Universite Côte d’ Azu'->Centre Inria d'Université Côte
+  'king s college london uk': [auto] "King's College London, UK"->King's College London; [auto] "King's College London,UK"->King's College London; [auto] "King's College, London, UK"->Columbia University; [auto] "King's College,London,UK"->Columbia University
+  'ltci telecom paris institut polytechnique de paris france': [auto] 'LTCI - Télécom-Paris, Institut'->Institut Polytechnique de Pari; [auto] 'LTCI, Télécom Paris - Institut'->Laboratoire Traitement et Comm; [auto] 'LTCI, Télécom Paris, Institut '->Institut Polytechnique de Pari; [auto] 'LTCI, Télécom Paris, Institut '->Institut Polytechnique de Pari
+  'imperial college london uk': [auto] 'Imperial College (London, UK)'->Imperial Valley College; [auto] 'Imperial College London (UK)'->Imperial College London; [auto] 'Imperial College London, UK'->Imperial College London; [auto] 'Imperial College London,UK'->Imperial College London
+  'instituto tecnologico de la energia universitat politecnica ': [auto] 'Instituto Tecnologico de la En'->Instituto Tecnológico de la En; [auto] 'Instituto Tecnologico de la En'->Instituto Tecnológico de la En; [manual] 'Instituto Tecnológico de la En'->Universitat Politècnica de Val; [auto] 'Instituto Tecnológico de la En'->Instituto Tecnológico de la En
+  'laas cnrs universite de toulouse cnrs toulouse france': [auto] 'LAAS-CNRS Université de Toulou'->Institut National Polytechniqu; [auto] 'LAAS-CNRS, Universite de Toulo'->Laboratoire d'Analyse et d'Arc; [auto] 'LAAS-CNRS, Universite de Toulo'->Laboratoire d'Analyse et d'Arc; [auto] 'LAAS-CNRS, Université de Toulo'->Laboratoire d'Analyse et d'Arc
+  'ltci telecom paris institut polytechnique de paris': [auto] 'LTCI Télécom Paris, Institut P'->Institut Polytechnique de Pari; [auto] 'LTCI, Telecom Paris, Institut '->Institut Polytechnique de Pari; [auto] 'LTCI, Télécom Paris Institut P'->Laboratoire Traitement et Comm; [auto] 'LTCI, Télécom Paris, Institut '->Institut Polytechnique de Pari
+  'technische universitat munchen': [auto] 'Technische Universitat Munchen'->Technical University of Munich; [auto] 'Technische Universität Munchen'->Technical University of Munich; [auto] 'Technische Universität Munchën'->Technical University of Munich; [manual] 'Technische Universität München'->Technical University of Munich
+  'the chinese university of hong kong shenzhen': [auto] 'The Chinese University of Hong'->Chinese University of Hong Kon; [auto] 'The Chinese University of Hong'->Chinese University of Hong Kon; [auto] 'The Chinese University of Hong'->Chinese University of Hong Kon; [auto] 'The Chinese University of Hong'->Chinese University of Hong Kon
+  'university of california san diego la jolla ca usa': [auto] 'University of California San D'->University of California San D; [auto] 'University of California San D'->University of California San D; [auto] 'University of California, San '->University of California, San ; [auto] 'University of California, San '->University of California San D
+  'cea leti minatec grenoble france': [auto] 'CEA LETI, Minatec, Grenoble, F'->Laboratoire d'Électronique des; [auto] 'CEA-LETI, MINATEC, Grenoble, F'->Laboratoire d'Électronique des; [auto] 'CEA-LETI-MINATEC, Grenoble, Fr'->Université Pierre Mendès Franc; [auto] 'CEA-Leti Minatec, Grenoble, Fr'->Université Pierre Mendès Franc
+  'cea leti universite grenoble alpes grenoble france': [auto] 'CEA, LETI, Université Grenoble'->Laboratoire d'Électronique des; [auto] 'CEA, Leti, Université Grenoble'->Laboratoire d'Électronique des; [auto] 'CEA-LETI Université Grenoble A'->Université Pierre Mendès Franc; [auto] 'CEA-LETI, Universite Grenoble '->Université Grenoble Alpes
+  490 variant groups disagree
+== rows whose institution_type contradicts the index: 238
+  [manual] 'Advanced Technology Center,Technology and Int' -> United States Department of Health  row=company index=government
+  [manual] 'Agricultural Engineering University of Califo' -> University of California, Davis row=government index=education
+  [manual] 'Akamai Technologies and University of Massach' -> University of Massachusetts Amherst row=company index=education
+  [manual] 'Alibaba Group and University of California Sa' -> University of California San Diego row=company index=education
+  [manual] 'Bespoke Silicon Group (BSG) University of Was' -> University of Washington row=nonprofit index=education
+  [manual] 'California NanoSystems Institute, University ' -> University of California, Los Angel row=facility index=education
+  [manual] 'China Tobacco Zhejiang Industrial Co., Ltd.,H' -> China Tobacco row=company index=government
+  [manual] 'Computer Science and Engineering Department, ' -> University of California, Riverside row=other index=education
+  [manual] 'Computer and Energy Engineering University of' -> University of Colorado Boulder row=company index=education
+  [manual] 'Department of Computer Science and Engineerin' -> Pharmicell (South Korea) row=facility index=company
+  [manual] 'Department of Computer Science and Engineerin' -> University of California, Riverside row=other index=education
+  [manual] 'Department of Electrical Engineering, Indian ' -> Al-Makassed Islamic Charitable Soci row=education index=healthcare
+  [manual] 'Department of Electrical Engineering, Optoele' -> Karelian State Pedagogical Academy row=facility index=education
+  [manual] 'Department of Electrical and Computer Enginee' -> University of California, Riverside row=other index=education
+  [manual] 'Department of Electrical and Computer Enginee' -> University of California, Riverside row=other index=education
+== education credit via a short matched_via that is not an official acronym/alternative: 293
+  'Seoul' -> Konkuk University  raw='AI&CV Lab. Konkuk University,Seoul,Korea'
+  'AIBD' -> Australian Institute of Business  raw='AIBD,Beijing,China'
+  'Chiba' -> Chiba University  raw='AIST / JST, PRESTO, Chiba, Japan'
+  'Hefei' -> Anhui University  raw='Anhui Unversity,Hefei,China'
+  'Cairo' -> Arab Academy for Science, Technology, an  raw='Arab Academy of Science and Technology,Cairo,Egypt'
+  'Seoul' -> Hanyang University  raw='Automotive-Computer Convergence Hanyang University'
+  'Pune' -> Savitribai Phule Pune University  raw='Bajaj Auto Limited,Pune,India'
+  'Delhi' -> National Institute of Technology Delhi  raw='Bharti School of Telecom Technology and Management'
+  'BTU' -> Brandenburg University of Technology Cot  raw='Brandenburgische Technische Universität (BTU) Cott'
+  'CBDE' -> Chaitanya Bharathi Institute of Technolo  raw='CBDE'
+  'Pune' -> Savitribai Phule Pune University  raw='CDAC-ACTS, Pune, Maharashtra, India'
+  'Nancy' -> Centre d'Etudes Superieures Industrielle  raw='CESI LINEACT UR 7527,Nancy,France'
+  'CFCS' -> Canadian Forces College  raw="CFCS, Sch'l of CS"
+  'CFCS' -> Canadian Forces College  raw='CFCS, School of CS, PKU'
+  'CICS' -> University of Massachusetts Amherst  raw='CICS, University of Massachusetts Amherst'
+== company strings credited to a university via a city name: 246
+  [auto] 'ACX Instruments Ltd,Cambridge,United Kingdom' -> University of Cambridge
+  [auto] 'ACXEL Tech Ltd, Cambridge, UK' -> University of Cambridge
+  [auto] 'AHQ(DS) R&D, Samsung Semiconductor Inc., San Jose, CA, ' -> San Jose State University
+  [auto] 'AMD, Inc,Austin,TX,USA' -> The University of Texas at Austin
+  [auto] 'AMO GmbH, Aachen, Germany' -> FH Aachen
+  [auto] 'AMO GmbH, Advanced Microelectronic Center Aachen (AMICA' -> FH Aachen
+  [auto] 'AMO GmbH,Aachen,Germany' -> FH Aachen
+  [auto] 'ANAFLASH Inc., San Jose, CA, USA' -> San Jose State University
+  [auto] 'ARM Inc., Austin, TX, USA' -> The University of Texas at Austin
+  [auto] 'ARM Ltd., Cambridge, U.K' -> University of Cambridge
+  [auto] 'ARM Ltd., Cambridge, UK' -> University of Cambridge
+  [auto] 'ARM, Inc., Austin, TX, USA' -> The University of Texas at Austin
+  [auto] 'Advanced Microelectronic Center Aachen (AMICA), AMO Gmb' -> FH Aachen
+  [auto] 'Aixtron Ltd., Cambridge, UK' -> University of Cambridge
+  [auto] 'Amantys Power Electronics Limited, Cambridge, UK' -> University of Cambridge
+== also run (each prints proposals; --apply only after review):
+  python3 pipeline/fix_acronym_collisions.py --report
+  python3 pipeline/fix_name_mismatches.py --report
+  python3 pipeline/fix_campus_clusters.py
