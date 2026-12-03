@@ -13,6 +13,7 @@ Static, OpenAlex/Crossref-based research rankings with a Python data pipeline.
 
 - **Never commit or push without explicit confirmation.** Stage specific paths; never `git add .` or `git add -A`. Permission to push is for a feature/fix branch or PR, not production deployment.
 - Never commit `.env`, `.tmp/`, `ai_temp/`, `data/reports/`, local settings, or edits to `data/institutions.json` (the tracked local index). Read `OPENALEX_API_KEY` from `.env`; never log keys or expose them in public assets.
+- **Double-check staged diffs and files before every commit or push** so no personal info, user preferences, or chatlogs are leaked.
 - Core pipeline Python uses Python 3.11+ stdlib only (`python3.12` if default `python3` is older). `.venv/` is for optional semantic tools. Keep the static frontend free of runtime dependencies.
 - Tests: `python3.12 -m unittest discover -s tests -p 'test_*.py'` and `node --test tests/frontend/*.test.mjs tests/test_rank_history.mjs`.
 - `.tmp/` is scratch space; permanent fixes, scripts, and release candidates belong outside it. For multi-phase runs, write a concise `.tmp/<workflow>-handoff.md` (goal, verified decisions, staged paths/hashes/seeds, next command) instead of compacting long threads.
