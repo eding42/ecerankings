@@ -1,0 +1,59 @@
+{
+  "as_of": "2026-11-13",
+  "venue": "ARTMargins peer-reviewed print journal only",
+  "publisher": "The MIT Press",
+  "source_id": "S4210196144",
+  "scope": "Three print issues sampled at around 2016, 2020, and 2025. ARTMargins Online standalone content excluded. Public ARTMargins print archive copies are used only as publication-specific issue evidence.",
+  "method": "Public, indexed official ARTMargins print archive/category HTML and issue back-issue listings were inspected via ordinary search indexing on 2026-11-13. MIT direct article/issue pages had previously returned 403 in the pilot. No controls were bypassed. The search service supplied indexed page content, not a preserved raw response; evidence excerpts and URLs are recorded here for reproducibility.",
+  "issues": [
+    {
+      "volume": 5, "issue": 3, "year": 2016,
+      "archive_url": "https://artmargins.com/category/print/volume-5-issue-3/",
+      "backissue_url": "https://artmargins.com/backissues/volume-5-issue-3/",
+      "observation": "Official archive index identifies Print Content / Volume 5 Issue 3, dated 2016-10-05, with seven title entries visible in indexed output. Named bylines visible: Catherine Hansen; Octavian Eşanu and Angela Harutyunyan; Gwen L. Allen; Nikola Dedić; Octavian Eşanu; Nida Ghouse. The opening translated/editorial item has no byline in the indexed listing. The official back-issue contents page corroborates issue identity and titles.",
+      "indexed_source_timestamp": "Search result crawled within last month; inspected 2026-11-13",
+      "entries_visible": 7,
+      "named_author_slots_visible": 8,
+      "author_institution_evidence_slots": 0,
+      "institution_evidence": [],
+      "category_notes": "Contents include an introduction, research essays, a conference report/Q&A, and an editorial/translated primary source. Counts are issue contents, not all necessarily original research articles."
+    },
+    {
+      "volume": 9, "issue": 3, "year": 2020,
+      "archive_url": "https://artmargins.com/category/print/volume-9-issue-3/",
+      "backissue_url": "https://artmargins.com/backissues/volume-9-issue-3/",
+      "observation": "Official archive index identifies Print Content / Volume 9 Issue 3, dated 2020-12-10, with seven title entries visible in indexed output. Named bylines: Meghan Forbes; Caterina Preda; Aamir R. Mufti; Iftikhar Dadi and Elizabeth Dadi; Ghalya Saadawi; Lauren Taylor; Alioune Diop.",
+      "indexed_source_timestamp": "Search result crawled 2026-09-13; inspected 2026-11-13",
+      "entries_visible": 7,
+      "named_author_slots_visible": 8,
+      "author_institution_evidence_slots": 0,
+      "institution_evidence": [],
+      "category_notes": "Includes article, introduction, book review/polemic, and translated/historical primary source. No contributor note or author-end biography appears in the official public issue listing."
+    },
+    {
+      "volume": 14, "issue": 3, "year": 2025,
+      "archive_url": "https://artmargins.com/category/print/volume-14-issue-3/",
+      "backissue_url": "https://artmargins.com/backissues/volume-14-issue-3/",
+      "doi_api_issue_count": 10,
+      "observation": "Official print archive page lists nine entries dated 2025-10-15, with 13 byline author slots. The OpenAlex/Crossref issue metadata adds a Contributors paratext item (10.1162/artm.x.11) absent from the public archive listing; publisher TOC remains unverified because direct.mit.edu returned 403. Nine archive entries include an issue introduction, research articles, a review essay, a photo essay, a source introduction, and translated primary source.",
+      "indexed_source_timestamp": "Search result crawled 2026-10-23; inspected 2026-11-13",
+      "entries_visible": 9,
+      "named_author_slots_visible": 13,
+      "author_institution_evidence_slots": 0,
+      "institution_evidence": [],
+      "metadata_false_positive": "OpenAlex assigns Dewan Kesenian Jakarta to Sanento Yuliman, but the raw text describes the source anthology's 2019 publication imprint in Jakarta. This is contextual citation/publisher text, not author affiliation; excluded.",
+      "openalex_issue_work_count_including_paratext": 10,
+      "category_notes": "Same as pilot; count of public archive entries is not confirmed complete publisher TOC count."
+    }
+  ],
+  "aggregate": {
+    "issue_entries_visible": 23,
+    "named_author_slots_visible": 29,
+    "publication_specific_institution_affiliation_slots_supported": 0,
+    "coverage": 0.0,
+    "coverage_semantics": "Observed public/indexed archive byline slots across three purposively sampled issues; not a random sample or all-year coverage.",
+    "current_profile_data_used": false,
+    "funder_or_acknowledgement_used_as_affiliation": false
+  },
+  "scalable_path": "For a larger feasibility pass, enumerate every print issue from the official ARTMargins Back Issues index, reconcile titles/DOIs to OpenAlex S4210196144 and Crossref, and preserve dated official issue page captures. For affiliation, request lawful library/institutional access to the final issue PDFs and perform article-end bio extraction with the project's PDF-affiliation verification workflow; separately record printed contributor biographies and exact page numbers. Until such evidence exists, use only publisher-deposited paper-level affiliations and report their measured DOI-level slot coverage; do not fill gaps from author profiles or funder acknowledgements."
+}

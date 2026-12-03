@@ -1,0 +1,120 @@
+{
+  "scope": "Art History journal only",
+  "captured_at": "2026-11-13",
+  "source_id": "S56668943",
+  "method": "Ordinary public publisher/indexed-page retrieval and uncredentialed direct HTTP requests. No access-control circumvention.",
+  "records": [
+    {
+      "period": "2025-11",
+      "issue": "Volume 48, Issue 5",
+      "publisher_url": "https://academic.oup.com/arthistory/issue/48/5",
+      "indexed_detail_url": "https://academic.oup.com/arthistory/article-abstract/48/5/918/8503977",
+      "biographies_doi": "10.1093/arthis/abstract10",
+      "research_section": "Essays",
+      "research_paper_count": 6,
+      "research_author_slots": 6,
+      "authors": [
+        "Claire White",
+        "Ksenia Un",
+        "Jeremy Tanner",
+        "Ron Reichman",
+        "Geronimo Cristobal",
+        "Lindsay Caplan"
+      ],
+      "all_issue_named_author_slots_excluding_biographies_and_index": 10,
+      "all_issue_author_slot_semantics": "Six essay authors plus four review authors; front matter and index contain no named paper-author slots in TOC.",
+      "affiliation_text_observed": [],
+      "evidence_status": "Publisher index exposes abstracts and names but not biography text in captured extract. Exact article and PDF requests returned HTTP 403; web fetch followed article route to article-minimal CDN and failed. This is inaccessible/truncated evidence, not proof affiliation absent.",
+      "conflicts": [],
+      "doi_items": [
+        "10.1093/arthis/ulaf057",
+        "10.1093/arthis/ulaf056",
+        "10.1093/arthis/ulaf051",
+        "10.1093/arthis/ulaf053",
+        "10.1093/arthis/ulaf050",
+        "10.1093/arthis/ulaf049"
+      ]
+    },
+    {
+      "period": "2020-11",
+      "issue": "Volume 43, Issue 5",
+      "publisher_url": "https://academic.oup.com/arthistory/issue/43/5",
+      "indexed_biographies_url": "https://academic.oup.com/arthistory/article-abstract/43/5/888/7276669",
+      "biographies_doi": "10.1111/1467-8365.12557",
+      "research_section": "Essays",
+      "research_paper_count": 6,
+      "research_author_slots": 6,
+      "authors": [
+        "James A van Dyke",
+        "Kirsten Tambling",
+        "Marcia Pointon",
+        "Victoria Horne",
+        "Romy Golan",
+        "Sarah Betzer"
+      ],
+      "all_issue_named_author_slots_excluding_biographies_and_index": 12,
+      "all_issue_author_slot_semantics": "Six essay authors plus six book-review authors, as listed by publisher issue contents.",
+      "affiliation_text_observed": [],
+      "evidence_status": "Indexed biography-item page exposes essay abstract text and issue section label, but captured output does not expose biographies. Direct uncredentialed publisher request returned HTTP 403. No affiliation absence claim.",
+      "conflicts": [],
+      "doi_items": [
+        "10.1111/1467-8365.12531",
+        "10.1111/1467-8365.12533",
+        "10.1111/1467-8365.12534",
+        "10.1111/1467-8365.12529",
+        "10.1111/1467-8365.12530",
+        "10.1111/1467-8365.12532"
+      ]
+    },
+    {
+      "period": "2016-06",
+      "issue": "Volume 39, Issue 3",
+      "publisher_url": "https://onlinelibrary.wiley.com/toc/14678365/2016/39/3",
+      "biographies_doi": "10.1111/1467-8365.12257",
+      "research_section": "Original Articles",
+      "research_paper_count": 6,
+      "research_author_slots": 6,
+      "authors": [
+        "Shira Brisman",
+        "Elizabeth Sutton",
+        "Maggie M. Cao",
+        "Rosalind McKever",
+        "Liam Considine",
+        "Catherine Spencer"
+      ],
+      "all_issue_named_author_slots_excluding_biographies_and_index": 14,
+      "all_issue_author_slot_semantics": "Six original-article authors plus eight review authors from Wiley TOC. Biographies item and reviews are excluded from the research denominator.",
+      "affiliation_text_observed": [],
+      "evidence_status": "Wiley TOC fully lists issue sections and author names. Publisher DOI landing page for biographies item reports text-host technical difficulties; ordinary direct request returned HTTP 403. No biographies or affiliation fields observed.",
+      "conflicts": []
+    }
+  ],
+  "retrieval_failures": [
+    {
+      "url": "https://academic.oup.com/arthistory/article/48/5/918/8503977",
+      "status": "HTTP 403",
+      "meaning": "article page inaccessible to direct request"
+    },
+    {
+      "url": "https://academic.oup.com/arthistory/article-pdf/48/5/918/8503977/abstract10.pdf",
+      "status": "HTTP 403",
+      "meaning": "publisher PDF inaccessible to direct request"
+    },
+    {
+      "url": "https://onlinelibrary.wiley.com/doi/10.1111/1467-8365.12557",
+      "status": "HTTP 403",
+      "meaning": "Wiley article page inaccessible to direct request"
+    },
+    {
+      "url": "https://onlinelibrary.wiley.com/doi/pdf/10.1111/1467-8365.12557",
+      "status": "HTTP 403",
+      "meaning": "Wiley PDF inaccessible to direct request"
+    },
+    {
+      "url": "https://onlinelibrary.wiley.com/doi/10.1111/1467-8365.12292",
+      "status": "HTTP 403",
+      "meaning": "Wiley article page inaccessible to direct request"
+    }
+  ],
+  "credential_handling": "No environment file was read or printed; no credentialed API request was needed."
+}
