@@ -271,8 +271,8 @@ def api_works(venue_key, year, entry, venue, key, state, raw_cache_root=None):
             if not results and nxt: raise RefreshError('OpenAlex returned empty page with continuation cursor')
             cursor=nxt
         if count_expected is not None and len(works)!=count_expected: raise RefreshError(f'OpenAlex count mismatch: got {len(works)} expected {count_expected}')
-        # VLSI Tech 2021 is a mixed multi-decade source: year-filter is mandatory, then validate.
-        if venue_key=='vlsi-tech' and year==2021 and len(works)!=79: raise RefreshError(f'VLSI Tech 2021 expected 79, got {len(works)}')
+        # VLSI Tech 2021 (now combined under vlsi-circuits) is a mixed multi-decade source: year-filter is mandatory, then validate.
+        if venue_key=='vlsi-circuits' and year==2021 and len(works)!=79: raise RefreshError(f'VLSI Tech 2021 expected 79, got {len(works)}')
         return works, {'provider':'openalex','expected_count':count_expected,'api_count':len(works)}
     if entry.get('source')!='crossref': return [], {'provider':entry.get('source'),'expected_count':0,'api_count':0,'status':'no-source'}
     prefix=entry.get('doi_prefix'); explicit=entry.get('dois')

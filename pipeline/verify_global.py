@@ -41,13 +41,17 @@ Read-only. Python stdlib only.
 """
 
 import argparse
+import concurrent.futures
 import csv
 import json
+import multiprocessing
 import os
 import re
 import statistics
 import sys
 import unicodedata
+
+from aggregation_runtime import available_cpus
 from collections import Counter, defaultdict
 from datetime import date
 
@@ -154,68 +158,101 @@ def paper_signature(work):
     return (title, surnames) if len(title) >= REPEAT_MIN_TITLE and all(surnames) and surnames else None
 
 
-def scan_cache(cache_dir, venues, affil_map, excluded, *, research_filter=None):
-    """One pass over the cache. Returns per-venue-year stats and map usage."""
-    stats = {}                      # (venue, year) -> Counter
-    usage = Counter()               # raw string -> approximate credits resolved through the map
-    for venue in sorted(venues):
-        venue_dir = os.path.join(cache_dir, venue)
-        if not os.path.isdir(venue_dir):
+_SCAN_STATE = {}
+
+
+def _init_scan_worker(affil_map, excluded, research_filter):
+    _SCAN_STATE["affil_map"] = affil_map
+    _SCAN_STATE["excluded"] = excluded
+    _SCAN_STATE["research_filter"] = research_filter
+
+
+def _scan_venue(args):
+    cache_dir, venue = args
+    affil_map = _SCAN_STATE["affil_map"]
+    excluded = _SCAN_STATE["excluded"]
+    research_filter = _SCAN_STATE["research_filter"]
+    stats = {}
+    usage = Counter()
+    venue_dir = os.path.join(cache_dir, venue)
+    if not os.path.isdir(venue_dir):
+        return stats, dict(usage)
+    seen = set()
+    for entry in sorted(os.listdir(venue_dir)):
+        path = os.path.join(venue_dir, entry, "works.jsonl")
+        if not entry.isdigit() or not os.path.exists(path):
             continue
-        seen = set()
-        for entry in sorted(os.listdir(venue_dir)):
-            path = os.path.join(venue_dir, entry, "works.jsonl")
-            if not entry.isdigit() or not os.path.exists(path):
-                continue
-            year = int(entry)
-            c = Counter()
-            signatures = set()
-            with open(path) as handle:
-                for line in handle:
-                    work = json.loads(line)
-                    identity = record_key(work, venue, year)
-                    if identity in seen:
+        year = int(entry)
+        c = Counter()
+        signatures = set()
+        with open(path) as handle:
+            for line in handle:
+                work = json.loads(line)
+                identity = record_key(work, venue, year)
+                if identity in seen:
+                    continue
+                seen.add(identity)
+                if work_key(work, venue, year) in excluded:
+                    continue
+                if research_filter is not None:
+                    if not research_filter(work, venue):
                         continue
-                    seen.add(identity)
-                    # Every field honors the curated exclusion list; a field's own
-                    # research filter replaces only the generic type filter.
-                    if work_key(work, venue, year) in excluded:
-                        continue
-                    if research_filter is not None:
-                        if not research_filter(work, venue):
-                            continue
-                    elif (work.get("type") or "").lower() in NONRESEARCH_TYPES:
-                        continue
-                    authors = work.get("authorships") or []
-                    if not authors:
-                        continue
-                    c["papers"] += 1
-                    signature = paper_signature(work)
-                    if signature:
-                        c["repeats"] += signature in signatures
-                        signatures.add(signature)
-                    weight = 1.0 / len(authors)
-                    credited = 0.0
-                    for author in authors:
-                        institutions = author.get("institutions") or []
-                        if institutions:
-                            if any(i.get("type") == "education" for i in institutions):
-                                credited += weight
-                            continue
-                        hits = [raw for raw in author.get("raw_affiliations") or []
-                                if accepted_education(affil_map.get(raw))]
-                        if hits:
+                elif (work.get("type") or "").lower() in NONRESEARCH_TYPES:
+                    continue
+                authors = work.get("authorships") or []
+                if not authors:
+                    continue
+                c["papers"] += 1
+                signature = paper_signature(work)
+                if signature:
+                    c["repeats"] += signature in signatures
+                    signatures.add(signature)
+                weight = 1.0 / len(authors)
+                credited = 0.0
+                for author in authors:
+                    institutions = author.get("institutions") or []
+                    if institutions:
+                        if any(i.get("type") == "education" for i in institutions):
                             credited += weight
-                            for raw in hits:
-                                usage[raw] += weight / len(hits)
-                    c["credit"] += credited
-                    if len(authors) == 1:
-                        c["solo"] += 1
-                        c["solo_credit"] += credited
-                    if FRONT_MATTER_RE.match(work.get("title") or ""):
-                        c["front_matter"] += 1
-                        c["front_matter_credit"] += credited
-            stats[(venue, year)] = c
+                        continue
+                    hits = [raw for raw in author.get("raw_affiliations") or []
+                            if accepted_education(affil_map.get(raw))]
+                    if hits:
+                        credited += weight
+                        for raw in hits:
+                            usage[raw] += weight / len(hits)
+                c["credit"] += credited
+                if len(authors) == 1:
+                    c["solo"] += 1
+                    c["solo_credit"] += credited
+                if FRONT_MATTER_RE.match(work.get("title") or ""):
+                    c["front_matter"] += 1
+                    c["front_matter_credit"] += credited
+        stats[(venue, year)] = c
+    return stats, dict(usage)
+
+
+def scan_cache(cache_dir, venues, affil_map, excluded, *, research_filter=None, workers=None):
+    """One pass over the cache. Returns per-venue-year stats and map usage."""
+    sorted_venues = sorted(venues)
+    worker_count = max(1, workers or available_cpus())
+    if worker_count <= 1 or len(sorted_venues) <= 2:
+        _init_scan_worker(affil_map, excluded, research_filter)
+        results = [_scan_venue((cache_dir, v)) for v in sorted_venues]
+    else:
+        ctx = multiprocessing.get_context("spawn")
+        with concurrent.futures.ProcessPoolExecutor(
+            max_workers=min(worker_count, len(sorted_venues)),
+            mp_context=ctx,
+            initializer=_init_scan_worker,
+            initargs=(affil_map, excluded, research_filter),
+        ) as pool:
+            results = list(pool.map(_scan_venue, [(cache_dir, v) for v in sorted_venues]))
+    stats = {}
+    usage = Counter()
+    for v_stats, v_usage in results:
+        stats.update(v_stats)
+        usage.update(v_usage)
     return stats, usage
 
 
@@ -522,7 +559,7 @@ def check_dropped_credit(flags, result):
     flags["low"].append(f"[drop/summary] dropped credit by reason (default-on areas): {parts}")
 
 
-def run(registry, cache_dir=None, data_dir=None, area=None, *, research_filter=None):
+def run(registry, cache_dir=None, data_dir=None, area=None, *, research_filter=None, workers=None):
     """Run every global check. Returns the usual {severity: [messages]} flags."""
     cache_dir = cache_dir or CACHE_DIR
     data_dir = data_dir or SITE_DATA
@@ -538,7 +575,7 @@ def run(registry, cache_dir=None, data_dir=None, area=None, *, research_filter=N
             first_years = json.load(handle)
     venues = [v["key"] for a in registry["areas"].values() for v in a["venues"]]
     stats, usage = scan_cache(cache_dir, venues, affil_map, load_exclusions(EXCLUDED_CSV),
-                              research_filter=research_filter)
+                              research_filter=research_filter, workers=workers)
 
     print(f"\n── Phase 4: Global audit (window {window[0]}–{window[1]}) ──")
     check_mismapped(flags, affil_map, usage)
@@ -552,7 +589,7 @@ def run(registry, cache_dir=None, data_dir=None, area=None, *, research_filter=N
         affil, types = dropped_credit.load_context()
         check_dropped_credit(flags, dropped_credit.scan(
             cache_dir, registry, affil, types, load_exclusions(EXCLUDED_CSV), dropped_credit.load_negative(),
-            research_filter=research_filter))
+            research_filter=research_filter, workers=workers))
     else:
         flags["medium"].append("[drop] data/institutions.json is missing, so dropped credit could not be classified")
     print(f"  {len(flags['critical'])} critical, {len(flags['high'])} high, {len(flags['medium'])} medium")

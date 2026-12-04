@@ -32,7 +32,7 @@ def digest(path):
 
 def digest_files(paths, workers=None):
     paths = list(paths)
-    with concurrent.futures.ThreadPoolExecutor(max_workers=min(workers or available_cpus(), 32)) as pool:
+    with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, workers or available_cpus())) as pool:
         return dict(zip(paths, pool.map(digest, paths)))
 
 
