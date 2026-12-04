@@ -562,6 +562,13 @@ class KeyedLegendLayoutsTest(unittest.TestCase):
         self.assertEqual(got[1], ["Google Research"])
         self.assertEqual(got[0], ["College of Computing, Georgia Institute of Technology"])
 
+    def test_numbered_legend_without_spaces_after_keys(self):
+        text = ("A paper\n\nAlice Brown1, Bob Green2, Carol White1,2\n"
+                "1University of North 2University of South\n\nAbstract\n")
+        got = pa.extract(text, ["Alice Brown", "Bob Green", "Carol White"])
+        self.assertEqual(got["affiliations"], [["University of North"], ["University of South"],
+                                              ["University of North", "University of South"]])
+
 
 if __name__ == "__main__":
     unittest.main()

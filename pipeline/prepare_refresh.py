@@ -276,7 +276,7 @@ def main():
                                                'venue': venue, 'bucket': year, 'work': work}, ensure_ascii=False) + '\n')
                     report['quarantined_pre_inception_records'] += 1
                     continue
-                if venue == 'vlsi-tech' and year == '2021' and work.get('publication_year') != 2021:
+                if venue == 'vlsi-circuits' and year == '2021' and work.get('publication_year') != 2021:
                     transformed = True
                     rejected.write(json.dumps({'reason': 'Source spans other editions; not a 2021 work', 'venue': venue, 'bucket': year, 'work': work}, ensure_ascii=False) + '\n')
                     report['quarantined_out_of_edition_records'] += 1

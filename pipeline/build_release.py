@@ -7,16 +7,18 @@ This command never promotes its outputs into a site data directory or deploys th
 """
 import argparse
 import collections
+import concurrent.futures
 import csv
 import datetime
 import hashlib
 import json
 import math
+import multiprocessing
 import pathlib
 import subprocess
 import sys
 
-from aggregation_runtime import digest_files, select_executor
+from aggregation_runtime import available_cpus, digest_files, select_executor
 from fields import add_field_argument, get_field
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -40,7 +42,72 @@ def read_csv(path):
         yield from csv.DictReader(handle)
 
 
-def validate(output, registry):
+_WORKER_WANTED = frozenset()
+
+
+def _init_wanted(wanted):
+    global _WORKER_WANTED
+    _WORKER_WANTED = frozenset(wanted)
+
+
+def _scan_file_institutions(path_str):
+    found = {}
+    with open(path_str) as handle:
+        for line in handle:
+            for authorship in json.loads(line).get('authorships', []):
+                for inst in authorship.get('institutions', []):
+                    iid = inst.get('id')
+                    if iid in _WORKER_WANTED and iid not in found:
+                        found[iid] = {'country': inst.get('country_code') or '', 'type': inst.get('type') or ''}
+    return found
+
+
+def _csv_byte_chunks(path, workers):
+    """Split a CSV file after its header into newline-aligned (start, end) byte ranges."""
+    size = path.stat().st_size
+    with path.open('rb') as handle:
+        header_line = handle.readline()
+        header = next(csv.reader([header_line.decode('utf-8')]))
+        data_start = handle.tell()
+        if data_start >= size:
+            return header, []
+        if workers <= 1 or size - data_start < 1024 * 1024:
+            return header, [(data_start, size)]
+        step = max(1, (size - data_start) // workers)
+        chunks = []
+        pos = data_start
+        while pos < size:
+            end = min(size, pos + step)
+            if end < size:
+                handle.seek(end)
+                handle.readline()
+                end = handle.tell()
+            chunks.append((pos, end))
+            pos = end
+    return header, chunks
+
+
+def _validate_author_chunk(args):
+    path_str, start, end, idx_inst, idx_area, idx_year, idx_adj = args
+    author_sums = collections.Counter()
+    author_rows = collections.Counter()
+    with open(path_str, 'rb') as handle:
+        handle.seek(start)
+        while handle.tell() < end:
+            raw = handle.readline()
+            if not raw:
+                break
+            row = next(csv.reader([raw.decode('utf-8')]))
+            key = (row[idx_inst], row[idx_area], int(row[idx_year]))
+            value = float(row[idx_adj])
+            if not math.isfinite(value) or value < 0:
+                raise ValueError(f'Invalid author credit: {key}')
+            author_sums[key] += value
+            author_rows[key] += 1
+    return dict(author_sums), dict(author_rows)
+
+
+def validate(output, registry, workers=None):
     """Return measured artifact facts, raising on structural inconsistencies."""
     areas = registry['areas']
     institutions = json.loads((output / 'institutions.json').read_text())
@@ -112,14 +179,30 @@ def validate(output, registry):
             raise ValueError(f'Default-on area has no credited institutions: {area}')
     author_sums = collections.Counter()
     author_rows = collections.Counter()
-    has_authors = (output / 'author-info.csv').exists()
-    for row in (read_csv(output / 'author-info.csv') if has_authors else ()):
-        key = (row['institution_id'], row['area'], int(row['year']))
-        value = float(row['adjusted_count'])
-        if key not in expected or not math.isfinite(value) or value < 0:
-            raise ValueError(f'Invalid author credit: {key}')
-        author_sums[key] += value
-        author_rows[key] += 1
+    author_path = output / 'author-info.csv'
+    has_authors = author_path.exists()
+    if has_authors:
+        worker_count = max(1, workers or available_cpus())
+        header, chunks = _csv_byte_chunks(author_path, worker_count)
+        if chunks:
+            idx_inst = header.index('institution_id')
+            idx_area = header.index('area')
+            idx_year = header.index('year')
+            idx_adj = header.index('adjusted_count')
+            tasks = [(str(author_path), s, e, idx_inst, idx_area, idx_year, idx_adj) for s, e in chunks]
+            if len(tasks) == 1:
+                sums_d, rows_d = _validate_author_chunk(tasks[0])
+                author_sums.update(sums_d)
+                author_rows.update(rows_d)
+            else:
+                ctx = multiprocessing.get_context('spawn')
+                with concurrent.futures.ProcessPoolExecutor(max_workers=min(worker_count, len(tasks)), mp_context=ctx) as pool:
+                    for sums_d, rows_d in pool.map(_validate_author_chunk, tasks):
+                        author_sums.update(sums_d)
+                        author_rows.update(rows_d)
+            for key in author_sums:
+                if key not in expected:
+                    raise ValueError(f'Invalid author credit: {key}')
     if has_authors and set(author_sums) != set(expected):
         raise ValueError('Author and area tables have different keys')
     for key, score in (expected.items() if has_authors else ()):
@@ -141,22 +224,32 @@ def validate(output, registry):
             'institutions_without_country': sum(not v.get('country') for v in institutions.values())}
 
 
-def cached_institutions(cache_dir, registry, wanted):
+def cached_institutions(cache_dir, registry, wanted, workers=None):
     """First country and type each wanted institution carries on the field's cached works."""
     found = {}
     venues = [venue['key'] for area in registry['areas'].values() for venue in area['venues']]
-    for path in (path for venue in venues for path in sorted((cache_dir / venue).glob('*/works.jsonl'))):
-        with path.open() as handle:
-            for line in handle:
-                for authorship in json.loads(line).get('authorships', []):
-                    for inst in authorship.get('institutions', []):
-                        iid = inst.get('id')
-                        if iid in wanted and iid not in found:
-                            found[iid] = {'country': inst.get('country_code') or '', 'type': inst.get('type') or ''}
+    paths = [str(path) for venue in venues for path in sorted((cache_dir / venue).glob('*/works.jsonl'))]
+    worker_count = max(1, workers or available_cpus())
+    if worker_count <= 1 or len(paths) <= 4:
+        _init_wanted(wanted)
+        results = [_scan_file_institutions(p) for p in paths]
+    else:
+        ctx = multiprocessing.get_context('spawn')
+        with concurrent.futures.ProcessPoolExecutor(
+            max_workers=min(worker_count, len(paths)),
+            mp_context=ctx,
+            initializer=_init_wanted,
+            initargs=(wanted,),
+        ) as pool:
+            results = list(pool.map(_scan_file_institutions, paths, chunksize=max(1, len(paths) // (worker_count * 4))))
+    for file_found in results:
+        for iid, entry in file_found.items():
+            if iid not in found:
+                found[iid] = entry
     return found
 
 
-def institution_metadata(rows, cache_dir, registry):
+def institution_metadata(rows, cache_dir, registry, workers=None):
     """Name, country and type for every credited institution.
 
     Type follows the credit path: maintainer overrides, evidenced type
@@ -173,7 +266,7 @@ def institution_metadata(rows, cache_dir, registry):
     override_path = ROOT / 'data/institution-metadata-overrides.json'
     overrides = json.loads(override_path.read_text()) if override_path.exists() else {}
     rows = list(rows)
-    cached = cached_institutions(cache_dir, registry, {row['institution_id'] for row in rows})
+    cached = cached_institutions(cache_dir, registry, {row['institution_id'] for row in rows}, workers=workers)
     metadata = {}
     for row in rows:
         iid = row['institution_id']
@@ -223,7 +316,8 @@ def main():
                    for path in args.cache_dir.glob('*/*/works.jsonl')}
     if not inventory or set(cache_files) != set(inventory):
         parser.error('Candidate cache must match the complete declared refresh inventory')
-    source_hashes = digest_files(cache_files.values(), args.workers)
+    workers = 1 if args.sequential else (args.workers or available_cpus())
+    source_hashes = digest_files(cache_files.values(), workers)
     for key, path in cache_files.items():
         if source_hashes[path] != inventory[key]['sha256']:
             parser.error(f'Candidate cache hash differs from inventory: {key}')
@@ -263,15 +357,15 @@ def main():
                     '--venue-input', str(output / 'inst-venue-year.csv'),
                     '--areas', str(ROOT / field.areas_file), '--out', str(output)],
                    cwd=ROOT, check=True, stdout=subprocess.DEVNULL)
-    metadata = institution_metadata(read_csv(output / 'inst-area-year.csv'), args.cache_dir.resolve(), registry)
+    metadata = institution_metadata(read_csv(output / 'inst-area-year.csv'), args.cache_dir.resolve(), registry, workers=workers)
     (output / 'institutions.json').write_text(json.dumps(metadata, ensure_ascii=False, separators=(',', ':')) + '\n')
-    result = validate(output, registry)
+    result = validate(output, registry, workers=workers)
     if any(digest(ROOT / path) != value for path, value in initial_hashes.items()):
         raise ValueError('Curated inputs changed during release build; rebuild from a stable input set')
     if any(digest(ROOT / path) != value for path, value in code_hashes.items()):
         raise ValueError('Build code changed during release build')
     final_cache = {(p.parts[-3], p.parts[-2]): p for p in args.cache_dir.glob('*/*/works.jsonl')}
-    if final_cache != cache_files or digest_files(cache_files.values(), args.workers) != source_hashes:
+    if final_cache != cache_files or digest_files(cache_files.values(), workers) != source_hashes:
         raise ValueError('Candidate cache changed during release build')
     public_inputs = {'registry': initial_hashes[field.areas_file],
                      'affiliation_map': initial_hashes['data/affiliation-map.csv'],

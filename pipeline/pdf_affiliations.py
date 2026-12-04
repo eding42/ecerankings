@@ -35,7 +35,7 @@ import unicodedata
 
 PDFTOTEXT = "pdftotext"
 # Bump when extraction logic changes; harvest_ml re-extracts stored text.
-EXTRACTOR_VERSION = 11
+EXTRACTOR_VERSION = 12
 
 
 _ABSTRACT = re.compile(r"^\s*A\s*B\s*S\s*T\s*R\s*A\s*C\s*T\b", re.I)
@@ -300,6 +300,12 @@ def _legend(lines, start, name_lines, used, brackets=True):
         pending = []
         for hit in (_AFFIL_MARK_BRACKETED if brackets else _AFFIL_MARK).finditer(line):
             if is_mark(hit.group(1)):
+                starts.append((hit.start(), hit.end(), hit.group(1)))
+        # Some publisher PDFs glue numbered legend keys to the first word
+        # ("1Department", "2University"). Only accept keys actually carried
+        # by a byline author, so ordinary numbered addresses are not keys.
+        for hit in re.finditer(r"(?<!\S)(\d{1,2})(?=[A-ZÀ-ÖØ-Þ])", line):
+            if hit.group(1) in used:
                 starts.append((hit.start(), hit.end(), hit.group(1)))
         starts.sort()
         lead = line[:starts[0][0]] if starts else line

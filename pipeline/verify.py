@@ -12,8 +12,10 @@ Usage:
     python3 pipeline/verify.py --report              # Write report file
 """
 import argparse
+import concurrent.futures
 import csv
 import json
+import multiprocessing
 import os
 import re
 import sys
@@ -21,6 +23,7 @@ from collections import Counter, defaultdict
 from datetime import date
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from aggregation_runtime import available_cpus  # noqa: E402
 from workkey import work_key  # noqa: E402  (shared work-identity helper)
 from fields import add_field_argument, get_field  # noqa: E402
 
@@ -106,6 +109,69 @@ def raw_affiliations_resolve_to_education(raw_affils, affil_map, valid_types=Non
     return False
 
 
+_QUALITY_AFFIL_MAP = {}
+_HARVEST_EXCLUDED = frozenset()
+_HARVEST_CREDIT_TYPES = frozenset()
+
+
+def _init_quality_worker(affil_map):
+    global _QUALITY_AFFIL_MAP
+    _QUALITY_AFFIL_MAP = affil_map
+
+
+def _scan_quality_venue(args):
+    vkey, cache_dir = args
+    affil_map = _QUALITY_AFFIL_MAP
+    vy_stats = {}
+    nested = {}
+    vdir = os.path.join(cache_dir, vkey)
+    if not os.path.isdir(vdir):
+        return vy_stats, nested
+    for yd in sorted(os.listdir(vdir)):
+        if not yd.isdigit():
+            continue
+        wf = os.path.join(vdir, yd, "works.jsonl")
+        if not os.path.exists(wf):
+            continue
+        year = int(yd)
+        s = {"total": 0, "native_clean": 0, "native_flawed": 0,
+             "raw_resolved": 0, "raw_unresolved": 0, "empty": 0}
+        with open(wf) as f:
+            for line in f:
+                w = json.loads(line)
+                for a in w.get("authorships", []):
+                    s["total"] += 1
+                    insts = a.get("institutions") or []
+                    raw = a.get("raw_affiliations") or []
+                    if insts:
+                        clean = True
+                        for inst in insts:
+                            iid = inst.get("id")
+                            lineage = inst.get("lineage") or [iid]
+                            if len(lineage) > 1:
+                                clean = False
+                                entry = nested.get(iid)
+                                if entry is None:
+                                    nested[iid] = {"count": 1, "name": inst.get("display_name", "")}
+                                else:
+                                    entry["count"] += 1
+                            if not inst.get("country_code") or not inst.get("type"):
+                                clean = False
+                        if clean:
+                            s["native_clean"] += 1
+                        else:
+                            s["native_flawed"] += 1
+                    elif raw:
+                        if raw_affiliations_resolve_to_education(raw, affil_map):
+                            s["raw_resolved"] += 1
+                        else:
+                            s["raw_unresolved"] += 1
+                    else:
+                        s["empty"] += 1
+        vy_stats[(vkey, year)] = s
+    return vy_stats, nested
+
+
 def compute_quality_scan(areas, args, affil_map):
     """One pass over every cached work, classifying each authorship into:
       - native_clean:  institutions[] resolved AND unambiguous lineage (len 1)
@@ -135,53 +201,29 @@ def compute_quality_scan(areas, args, affil_map):
         return {"total": 0, "native_clean": 0, "native_flawed": 0,
                 "raw_resolved": 0, "raw_unresolved": 0, "empty": 0}
 
-    for vkey in sorted(v2a):
-        vdir = os.path.join(CACHE_DIR, vkey)
-        if not os.path.isdir(vdir):
-            continue
-        for yd in sorted(os.listdir(vdir)):
-            if not yd.isdigit():
-                continue
-            wf = os.path.join(vdir, yd, "works.jsonl")
-            if not os.path.exists(wf):
-                continue
-            year = int(yd)
-            key = (vkey, year)
-            vy_stats[key] = blank()
-            s = vy_stats[key]
+    sorted_venues = sorted(v2a)
+    worker_count = 1 if getattr(args, "sequential", False) else max(1, getattr(args, "workers", None) or available_cpus())
+    if worker_count <= 1 or len(sorted_venues) <= 2:
+        _init_quality_worker(affil_map)
+        results = [_scan_quality_venue((vk, CACHE_DIR)) for vk in sorted_venues]
+    else:
+        ctx = multiprocessing.get_context("spawn")
+        with concurrent.futures.ProcessPoolExecutor(
+            max_workers=min(worker_count, len(sorted_venues)),
+            mp_context=ctx,
+            initializer=_init_quality_worker,
+            initargs=(affil_map,),
+        ) as pool:
+            results = list(pool.map(_scan_quality_venue, [(vk, CACHE_DIR) for vk in sorted_venues]))
 
-            with open(wf) as f:
-                for line in f:
-                    w = json.loads(line)
-                    for a in w.get("authorships", []):
-                        s["total"] += 1
-                        insts = a.get("institutions") or []
-                        raw = a.get("raw_affiliations") or []
-
-                        if insts:
-                            clean = True
-                            for inst in insts:
-                                iid = inst.get("id")
-                                lineage = inst.get("lineage") or [iid]
-                                if len(lineage) > 1:
-                                    clean = False
-                                    entry = nested_institutions.setdefault(
-                                        iid, {"count": 0, "name": inst.get("display_name", "")}
-                                    )
-                                    entry["count"] += 1
-                                if not inst.get("country_code") or not inst.get("type"):
-                                    clean = False
-                            if clean:
-                                s["native_clean"] += 1
-                            else:
-                                s["native_flawed"] += 1
-                        elif raw:
-                            if raw_affiliations_resolve_to_education(raw, affil_map):
-                                s["raw_resolved"] += 1
-                            else:
-                                s["raw_unresolved"] += 1
-                        else:
-                            s["empty"] += 1
+    for v_stats, v_nested in results:
+        vy_stats.update(v_stats)
+        for iid, entry in v_nested.items():
+            cur = nested_institutions.get(iid)
+            if cur is None:
+                nested_institutions[iid] = dict(entry)
+            else:
+                cur["count"] += entry["count"]
 
     # Global rollup
     global_stats = blank()
@@ -263,6 +305,59 @@ def by_venue_lines(low, what):
             for venue, years in sorted(venues.items())]
 
 
+def _init_harvest_worker(excluded_keys, credit_types):
+    global _HARVEST_EXCLUDED, _HARVEST_CREDIT_TYPES
+    _HARVEST_EXCLUDED = excluded_keys
+    _HARVEST_CREDIT_TYPES = credit_types
+
+
+def _scan_harvest_venue(args):
+    vkey, cache_dir = args
+    vdir = os.path.join(cache_dir, vkey)
+    cached_years = set()
+    counts = {}
+    dup_ids = {}
+    credited = 0
+    solo_count = 0
+    blatant = []
+    if not os.path.isdir(vdir):
+        return cached_years, counts, dup_ids, credited, solo_count, blatant
+    for yd in sorted(os.listdir(vdir)):
+        if not yd.isdigit():
+            continue
+        wf = os.path.join(vdir, yd, "works.jsonl")
+        if not os.path.exists(wf):
+            continue
+        yr = int(yd)
+        cached_years.add(yr)
+        count = 0
+        seen_ids = set()
+        dups = []
+        with open(wf) as f:
+            for line in f:
+                w = json.loads(line)
+                count += 1
+                pid = w.get("id", "")
+                if pid and pid in seen_ids:
+                    dups.append(pid)
+                seen_ids.add(pid)
+                aus = w.get("authorships") or []
+                if any(i.get("type") in _HARVEST_CREDIT_TYPES
+                       for a in aus for i in (a.get("institutions") or [])):
+                    k = work_key(w, vkey, yd)
+                    if k not in _HARVEST_EXCLUDED:
+                        credited += 1
+                        if len(aus) == 1:
+                            solo_count += 1
+                        title = re.sub(r"<[^>]+>", "", w.get("title") or "")
+                        if NONRESEARCH_TITLE_RE.search(title):
+                            blatant.append((vkey, yd, title[:70]))
+        counts[yr] = count
+        if dups:
+            dup_ids[yr] = dups
+    return cached_years, counts, dup_ids, credited, solo_count, blatant
+
+
 def phase1_harvest(areas, args, vy_stats, global_stats, prev_snapshot):
     """Check venue-year coverage, affiliation coverage, and coverage
     regressions vs. the last recorded run."""
@@ -278,26 +373,42 @@ def phase1_harvest(areas, args, vy_stats, global_stats, prev_snapshot):
         for v in area["venues"]:
             v2a[v["key"]] = (ak, v)
 
+    excluded_keys = set()
+    excl_csv = os.path.join(REPO_ROOT, "data", "excluded-works.csv")
+    if os.path.exists(excl_csv):
+        with open(excl_csv) as f:
+            excluded_keys = {r["work_key"] for r in csv.DictReader(f) if r.get("work_key")}
+
+    sorted_vkeys = sorted(v2a)
+    worker_count = 1 if getattr(args, "sequential", False) else max(1, getattr(args, "workers", None) or available_cpus())
+    if worker_count <= 1 or len(sorted_vkeys) <= 2:
+        _init_harvest_worker(frozenset(excluded_keys), frozenset(CREDIT_TYPES))
+        harvest_results = [_scan_harvest_venue((vk, CACHE_DIR)) for vk in sorted_vkeys]
+    else:
+        ctx = multiprocessing.get_context("spawn")
+        with concurrent.futures.ProcessPoolExecutor(
+            max_workers=min(worker_count, len(sorted_vkeys)),
+            mp_context=ctx,
+            initializer=_init_harvest_worker,
+            initargs=(frozenset(excluded_keys), frozenset(CREDIT_TYPES)),
+        ) as pool:
+            harvest_results = list(pool.map(_scan_harvest_venue, [(vk, CACHE_DIR) for vk in sorted_vkeys]))
+
+    solo = defaultdict(int)
+    credited_works = defaultdict(int)
+    blatant = []
+
     # Check every venue's cached years
-    for vkey, (ak, vdef) in sorted(v2a.items()):
+    for vkey, (cached_years, counts, dup_ids, v_credited, v_solo, v_blatant) in zip(sorted_vkeys, harvest_results):
+        ak, vdef = v2a[vkey]
         expected_years = vdef.get("years", {})
         expected_floor = vdef.get("expected_per_year", [None, None])[0]
-        cached_years = set()
-        vdir = os.path.join(CACHE_DIR, vkey)
+        if v_credited:
+            credited_works[vkey] = v_credited
+        if v_solo:
+            solo[vkey] = v_solo
+        blatant.extend(v_blatant)
 
-        if os.path.isdir(vdir):
-            for yd in sorted(os.listdir(vdir)):
-                if not yd.isdigit():
-                    continue
-                wf = os.path.join(vdir, yd, "works.jsonl")
-                if os.path.exists(wf):
-                    cached_years.add(int(yd))
-
-        # 1a-0. Registered but never harvested at all.
-        # 1a below only fires for venues carrying an explicit `years` map, so a
-        # venue registered with nothing but openalex_ids — NeurIPS and ICLR were
-        # exactly this — produced no finding of any kind while contributing zero
-        # papers to a default-on area.
         if not cached_years:
             flags["critical"].append(
                 f"[{vkey}] registered in area '{ak}' (status={vdef.get('status', '?')}) "
@@ -314,19 +425,9 @@ def phase1_harvest(areas, args, vy_stats, global_stats, prev_snapshot):
 
         # 1b. Paper count vs expected
         for yr in sorted(cached_years):
-            wf = os.path.join(vdir, str(yr), "works.jsonl")
-            count = 0
-            seen_ids = set()
-
-            with open(wf) as f:
-                for line in f:
-                    w = json.loads(line)
-                    count += 1
-                    pid = w.get("id", "")
-                    if pid and pid in seen_ids:
-                        flags["medium"].append(f"[{vkey}/{yr}] duplicate paper ID: {pid}")
-                    seen_ids.add(pid)
-
+            for pid in dup_ids.get(yr, ()):
+                flags["medium"].append(f"[{vkey}/{yr}] duplicate paper ID: {pid}")
+            count = counts[yr]
             yr_str = str(yr)
             if yr_str in expected_years:
                 expected_count = expected_years[yr_str].get("count")
@@ -340,54 +441,6 @@ def phase1_harvest(areas, args, vy_stats, global_stats, prev_snapshot):
                         flags["medium"].append(
                             f"[{vkey}/{yr}] {count} papers ({pctf:.0f}% of floor {expected_floor})"
                         )
-
-    # 1e-2. Non-research contamination sweep.
-    # Rankings credit a single-author item at a full 1.0, so commentary counted
-    # as a research paper is worth 4x a 4-author paper to its institution. This
-    # does NOT decide anything -- it flags venues worth running
-    # detect_editorials.py against, and names titles that are non-research on
-    # their face and not yet excluded.
-    excluded_keys = set()
-    excl_csv = os.path.join(REPO_ROOT, "data", "excluded-works.csv")
-    if os.path.exists(excl_csv):
-        with open(excl_csv) as f:
-            excluded_keys = {r["work_key"] for r in csv.DictReader(f) if r.get("work_key")}
-
-    solo = defaultdict(int)
-    credited_works = defaultdict(int)
-    blatant = []
-    for vkey in sorted(v2a):
-        vdir = os.path.join(CACHE_DIR, vkey)
-        if not os.path.isdir(vdir):
-            continue
-        for yd in sorted(os.listdir(vdir)):
-            if not yd.isdigit():
-                continue
-            wf = os.path.join(vdir, yd, "works.jsonl")
-            if not os.path.exists(wf):
-                continue
-            with open(wf) as f:
-                for line in f:
-                    try:
-                        w = json.loads(line)
-                    except json.JSONDecodeError:
-                        continue
-                    aus = w.get("authorships") or []
-                    if not any(i.get("type") in CREDIT_TYPES
-                               for a in aus for i in (a.get("institutions") or [])):
-                        continue
-                    # Measure the share that SURVIVES exclusion -- otherwise the
-                    # flag never clears no matter how much curation happens, and
-                    # a stuck warning is one people learn to ignore.
-                    k = work_key(w, vkey, yd)
-                    if k in excluded_keys:
-                        continue
-                    credited_works[vkey] += 1
-                    if len(aus) == 1:
-                        solo[vkey] += 1
-                    title = re.sub(r"<[^>]+>", "", w.get("title") or "")
-                    if NONRESEARCH_TITLE_RE.search(title):
-                        blatant.append((vkey, yd, title[:70]))
 
     if excluded_keys:
         print(f"  Exclusion list active: {len(excluded_keys)} works "
@@ -1134,6 +1187,10 @@ def main():
     parser.add_argument("--areas-json", default=None, help="Path to areas registry (default: field-specific areas.json)")
     parser.add_argument("--update-snapshots", action="store_true",
                         help="Write this run's snapshots as the new baseline")
+    parser.add_argument("--workers", type=int, default=None,
+                        help="Number of worker processes (default: all available CPUs)")
+    parser.add_argument("--sequential", action="store_true",
+                        help="Run single-threaded")
     args = parser.parse_args()
 
     field_cfg = get_field(args.field) if args.field else get_field("ece")
@@ -1180,12 +1237,14 @@ def main():
         if field_cfg.id == "biology":
             from aggregate_biosciences import is_research_article
             research_filter = is_research_article
+        workers = 1 if args.sequential else (args.workers or available_cpus())
         all_flags["Phase 4: Global Audit"] = verify_global.run(
-            areas, CACHE_DIR, SITE_DATA, args.area, research_filter=research_filter)
+            areas, CACHE_DIR, SITE_DATA, args.area, research_filter=research_filter, workers=workers)
     if args.all or args.phase == 5:
         # Author lists: missing, truncated, repeated, group-named, garbled; see verify_authors.py.
         import verify_authors
-        all_flags["Phase 5: Author Integrity"] = verify_authors.run(areas, CACHE_DIR, args.area)
+        workers = 1 if args.sequential else (args.workers or available_cpus())
+        all_flags["Phase 5: Author Integrity"] = verify_authors.run(areas, CACHE_DIR, args.area, workers=workers)
 
     # Persist the new snapshot AFTER both phases have diffed against the
     # previous one, so this run's regression checks compare against the

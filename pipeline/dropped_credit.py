@@ -32,14 +32,17 @@ Read-only. Stdlib only. Used by verify_global.py (Phase 4); also runnable:
 """
 
 import argparse
+import concurrent.futures
 import csv
 import json
+import multiprocessing
 import os
 import sys
 from collections import Counter, defaultdict
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import aggregate  # noqa: E402
+from aggregation_runtime import available_cpus  # noqa: E402
 from workkey import record_key, work_key  # noqa: E402
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -113,8 +116,81 @@ def classify_author(author, doi, native, affil_map, types, negative, credit_type
     return ("no_affiliation:never_backfilled" if native else "no_affiliation:other"), ""
 
 
+_SCAN_STATE = {}
+
+
+def _init_worker(affil_map, types, excluded, negative, credit_types, research_filter):
+    _SCAN_STATE["affil_map"] = affil_map
+    _SCAN_STATE["types"] = types
+    _SCAN_STATE["excluded"] = excluded
+    _SCAN_STATE["negative"] = negative
+    _SCAN_STATE["credit_types"] = credit_types
+    _SCAN_STATE["research_filter"] = research_filter
+
+
+def _scan_venue(args):
+    cache_dir, venue = args
+    affil_map = _SCAN_STATE["affil_map"]
+    types = _SCAN_STATE["types"]
+    excluded = _SCAN_STATE["excluded"]
+    negative = _SCAN_STATE["negative"]
+    credit_types = _SCAN_STATE["credit_types"]
+    research_filter = _SCAN_STATE["research_filter"]
+    total = 0.0
+    reasons = Counter()
+    authors_c = Counter()
+    by_venue = Counter()
+    institutions = defaultdict(Counter)
+    stale_works = Counter()
+    venue_dir = os.path.join(cache_dir, venue)
+    if not os.path.isdir(venue_dir):
+        return venue, total, reasons, authors_c, by_venue, dict(institutions), stale_works
+    seen = set()
+    for entry in sorted(os.listdir(venue_dir)):
+        path = os.path.join(venue_dir, entry, "works.jsonl")
+        if not entry.isdigit() or not os.path.exists(path):
+            continue
+        year = int(entry)
+        with open(path) as handle:
+            for line in handle:
+                work = json.loads(line)
+                identity = record_key(work, venue, year)
+                if identity in seen:
+                    continue
+                seen.add(identity)
+                if research_filter is not None:
+                    if not research_filter(work, venue):
+                        continue
+                elif (work.get("type") or "").lower() in aggregate.NONRESEARCH_TYPES:
+                    continue
+                if work_key(work, venue, year) in excluded:
+                    continue
+                authors = work.get("authorships") or []
+                if not authors:
+                    continue
+                weight = 1.0 / len(authors)
+                doi = normalize_doi(work.get("doi"))
+                native = str(work.get("id") or "").startswith("https://openalex.org/W")
+                dropped = Counter()
+                for author in authors:
+                    total += weight
+                    by_venue["total"] += weight
+                    reason, name = classify_author(author, doi, native, affil_map, types, negative, credit_types)
+                    if reason is None:
+                        continue
+                    reasons[reason] += weight
+                    authors_c[reason] += 1
+                    by_venue[reason] += weight
+                    if name:
+                        institutions[reason][name] += weight
+                    dropped[reason] += 1
+                if dropped["no_affiliation:never_backfilled"] == len(authors):
+                    stale_works[(venue, year)] += 1
+    return venue, total, reasons, authors_c, by_venue, dict(institutions), stale_works
+
+
 def scan(cache_dir, registry, affil_map, types, excluded=frozenset(), negative=frozenset(), all_areas=False,
-         credit_types=None, research_filter=None):
+         credit_types=None, research_filter=None, workers=None):
     """Replay the aggregator's per-author decision across the cache.
 
     research_filter(work, venue), when given, replaces the generic type filter,
@@ -129,51 +205,29 @@ def scan(cache_dir, registry, affil_map, types, excluded=frozenset(), negative=f
     out = {"total": 0.0, "reasons": Counter(), "authors": Counter(), "by_venue": defaultdict(Counter),
            "institutions": defaultdict(Counter), "stale_works": Counter(),
            "venues": venues}
-    for venue in sorted(venues):
-        venue_dir = os.path.join(cache_dir, venue)
-        if not os.path.isdir(venue_dir):
-            continue
-        seen = set()
-        for entry in sorted(os.listdir(venue_dir)):
-            path = os.path.join(venue_dir, entry, "works.jsonl")
-            if not entry.isdigit() or not os.path.exists(path):
-                continue
-            year = int(entry)
-            with open(path) as handle:
-                for line in handle:
-                    work = json.loads(line)
-                    identity = record_key(work, venue, year)
-                    if identity in seen:
-                        continue
-                    seen.add(identity)
-                    if research_filter is not None:
-                        if not research_filter(work, venue):
-                            continue
-                    elif (work.get("type") or "").lower() in aggregate.NONRESEARCH_TYPES:
-                        continue
-                    if work_key(work, venue, year) in excluded:
-                        continue
-                    authors = work.get("authorships") or []
-                    if not authors:
-                        continue
-                    weight = 1.0 / len(authors)
-                    doi = normalize_doi(work.get("doi"))
-                    native = str(work.get("id") or "").startswith("https://openalex.org/W")
-                    dropped = Counter()
-                    for author in authors:
-                        out["total"] += weight
-                        out["by_venue"][venue]["total"] += weight
-                        reason, name = classify_author(author, doi, native, affil_map, types, negative, credit_types)
-                        if reason is None:
-                            continue
-                        out["reasons"][reason] += weight
-                        out["authors"][reason] += 1
-                        out["by_venue"][venue][reason] += weight
-                        if name:
-                            out["institutions"][reason][name] += weight
-                        dropped[reason] += 1
-                    if dropped["no_affiliation:never_backfilled"] == len(authors):
-                        out["stale_works"][(venue, year)] += 1
+    sorted_venues = sorted(venues)
+    worker_count = max(1, workers or available_cpus())
+    if worker_count <= 1 or len(sorted_venues) <= 2:
+        _init_worker(affil_map, types, excluded, negative, credit_types, research_filter)
+        results = [_scan_venue((cache_dir, v)) for v in sorted_venues]
+    else:
+        ctx = multiprocessing.get_context("spawn")
+        with concurrent.futures.ProcessPoolExecutor(
+            max_workers=min(worker_count, len(sorted_venues)),
+            mp_context=ctx,
+            initializer=_init_worker,
+            initargs=(affil_map, types, excluded, negative, credit_types, research_filter),
+        ) as pool:
+            results = list(pool.map(_scan_venue, [(cache_dir, v) for v in sorted_venues]))
+    for venue, total, reasons, authors_c, by_venue, institutions, stale_works in results:
+        out["total"] += total
+        out["reasons"].update(reasons)
+        out["authors"].update(authors_c)
+        if by_venue:
+            out["by_venue"][venue].update(by_venue)
+        for reason, inst_c in institutions.items():
+            out["institutions"][reason].update(inst_c)
+        out["stale_works"].update(stale_works)
     return out
 
 
