@@ -146,7 +146,7 @@ def coverage(works):
     return slots, aff
 
 
-def process_venue(venue, years, apply_changes):
+def process_venue(venue, years, apply_changes, all_sources=False):
     state = {"calls": 0}
     stats = Counter()
     for year in years:
@@ -158,7 +158,7 @@ def process_venue(venue, years, apply_changes):
             works = [json.loads(line) for line in fh if line.strip()]
         before = coverage(works)
         filled_slots = 0
-        candidates = [w for w in works if w.get("source") == "openalex"
+        candidates = [w for w in works if (all_sources or w.get("source") == "openalex")
                       and any(slot_is_empty(a) for a in w.get("authorships") or [])]
         year_status = Counter()
         for work in candidates:
@@ -201,10 +201,11 @@ def main(argv=None):
     ap.add_argument("--venue", required=True, help="venue key, e.g. optica")
     ap.add_argument("--years", nargs=2, type=int, required=True, metavar=("FIRST", "LAST"))
     ap.add_argument("--apply", action="store_true", help="rewrite cache files (default: measure only)")
+    ap.add_argument("--all-sources", action="store_true", help="also fill empty slots on crossref-sourced works")
     args = ap.parse_args(argv)
     years = list(range(args.years[0], args.years[1] + 1))
     print(f"{'Applying' if args.apply else 'Measuring'} Crossref affiliation fill for {args.venue} {years[0]}-{years[-1]}")
-    process_venue(args.venue, years, args.apply)
+    process_venue(args.venue, years, args.apply, all_sources=args.all_sources)
     if not args.apply:
         print("No files were modified. Re-run with --apply to write.")
 
