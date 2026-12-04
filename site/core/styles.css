@@ -485,6 +485,17 @@ table.breakdown tr.zero { color: var(--faint); }
 .inst-stats dd { margin: 2px 0 0; font-size: 26px; font-weight: 600; line-height: 1.15; font-variant-numeric: tabular-nums; }
 .inst-stats .lead dd { color: var(--link); }
 .inst-stats dd small { margin-left: 4px; font-size: 13px; font-weight: normal; color: var(--muted); }
+.rank-cta { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 32px; margin: 0 0 26px; padding: 18px 20px; border: 1px solid var(--rule); border-left: 3px solid var(--link); border-radius: 6px; background: var(--stripe); }
+.rank-cta-copy { flex: 1 1 320px; min-width: 0; }
+.rank-cta h2 { margin: 0 0 3px; font-size: 17px; }
+.rank-cta p { margin: 0; color: var(--text-2); font-size: 14px; }
+.rank-cta .cta-button { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 9px 16px; border-radius: 4px; background: var(--link); color: var(--bg); font-size: 14px; font-weight: 600; }
+.rank-cta .cta-button:hover { text-decoration: none; filter: brightness(1.08); }
+.rank-cta .cta-button:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+@media (max-width: 599px) {
+  .rank-cta { padding: 16px; }
+  .rank-cta .cta-button { flex: 1 1 100%; min-height: 44px; }
+}
 .inst-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 28px 56px; align-items: start; }
 .inst-grid h2 { margin: 0 0 10px; }
 .inst-areas { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
@@ -508,7 +519,6 @@ table.breakdown tr.zero { color: var(--faint); }
 .inst-chart .tip { fill: var(--text); font-size: 11px; font-weight: 600; opacity: 0; paint-order: stroke; stroke: var(--bg); stroke-width: 4px; pointer-events: none; }
 .inst-chart .pt:hover .tip, .inst-chart .pt:focus .tip { opacity: 1; }
 .inst-chart .pt:hover ~ .v, .inst-chart:has(.pt:hover) .v, .inst-chart:has(.pt:focus) .v { opacity: .25; }
-.inst-open { margin: 14px 0 22px; font-size: 14px; color: var(--text-2); }
 .inst-nears { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .inst-near { display: block; padding: 10px 12px; border: 1px solid var(--rule); border-radius: 6px; font-size: 14px; }
 .inst-near:hover { border-color: var(--link); background: var(--hover); text-decoration: none; }

@@ -43,6 +43,15 @@ test('each institution has a page with the rank shown in the table, linked from 
   }
 });
 
+test('institution pages link prominently back to the interactive rankings', () => {
+  const list = files.get('institution/index.html');
+  assert.match(list, /<div class="rank-cta">[\s\S]*?<a class="cta-button" href="\/">Open the interactive rankings/);
+  const first = /<li><span class="n">1<\/span><a href="(\/institution\/[^/]+\/)">/.exec(list);
+  assert.ok(first, 'first-ranked institution is missing');
+  const page = files.get(`${first[1].replace(/^\//, '')}index.html`);
+  assert.match(page, /<div class="rank-cta">[\s\S]*?<a class="cta-button" href="\/#open=[^"]+">Open the interactive rankings/);
+});
+
 test('slugs are plain ASCII', () => {
   assert.equal(slugOf('Texas A&M University'), 'texas-a-and-m-university');
   assert.equal(slugOf('École Polytechnique, Montréal'), 'ecole-polytechnique-montreal');
