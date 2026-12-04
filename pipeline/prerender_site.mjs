@@ -52,6 +52,16 @@ const rooted = (html) => html
   .replace(/ aria-current="page"/g, '')
   .replace(/href="(?!https?:|\/|#)([^"]*)"/g, (m, href) => `href="/${href === './' ? '' : href.replace(/\.html$/, '')}"`);
 
+// The generated institution pages are static snapshots. Point visitors back to
+// the interactive rankings, where the filters, comparison, and breakdowns live.
+const rankingsCta = (href) => `    <div class="rank-cta">
+      <div class="rank-cta-copy">
+        <h2>Build your own ranking</h2>
+        <p>Filter by research area and year, compare institutions side by side, and open the score breakdown for any of them.</p>
+      </div>
+      <a class="cta-button" href="${href}">Open the interactive rankings <span aria-hidden="true">→</span></a>
+    </div>`;
+
 function page({ title, description, url, ld, header, footer, version, body, mainClass = 'wrap prose' }) {
   return `<!DOCTYPE html>
 <html lang="en">
@@ -276,6 +286,8 @@ export async function build(siteDir = path.join(ROOT, 'site')) {
       <div><dt><abbr data-metric="papers" tabindex="0" title="Distinct papers with at least one author at this institution.">Papers</abbr></dt><dd>${fmtInt.format(r.pubTotal)}</dd></div>
     </dl>
 
+${rankingsCta(`/#open=${esc(r.id.replace('https://openalex.org/', ''))}`)}
+
     <div class="inst-grid">
       <section>
         <h2>By research area</h2>
@@ -289,7 +301,6 @@ ${areaRows}
       <section>
         <h2>US rank by year</h2>
         ${yearChart(history, r.name)}
-        <p class="inst-open"><a href="/#open=${esc(r.id.replace('https://openalex.org/', ''))}">Open in the rankings table</a></p>
         <nav class="inst-nears" aria-label="Ranked next to it">${card(i - 1, 'prev')}${card(i + 1, 'next')}</nav>
       </section>
     </div>
@@ -310,6 +321,7 @@ ${areaRows}
     body: `    <h1>Institutions</h1>
     <p class="lede">The top ${rows.length} ${scope}.</p>
     <p class="stamp">Updated ${updated}</p>
+${rankingsCta('/')}
     <ol class="inst-index">
 ${rows.map((r, i) => `      <li><span class="n">${r.rank}</span>${link(i)}<span class="s">${fmt2.format(r.score)}</span></li>`).join('\n')}
     </ol>`,
