@@ -1,0 +1,35 @@
+{
+  "field": "ece",
+  "scope": {
+    "networking": ["mobicom"],
+    "biomed": ["miccai"],
+    "mems": ["ieeemems", "transducers"]
+  },
+  "edition_window": [2005, 2025],
+  "proceedings_decisions": [
+    {
+      "venue": "ieeemems",
+      "edition": 2019,
+      "record": "T-011",
+      "decision": "include",
+      "evidence": "The published contents lists the research paper, its starting page, byline, and affiliation. No article DOI is assigned in this release.",
+      "source_url": "https://www.proceedings.com/content/050/050822webtoc.pdf#page=32"
+    },
+    {
+      "venue": "transducers",
+      "edition": 2019,
+      "records": ["10.1109/transducers.2019.8808452", "10.1109/transducers.2019.8808812"],
+      "decision": "include-both",
+      "evidence": "The proceedings lists separate contributions with distinct page ranges and DOIs. The indexed abstracts and deposited bylines match.",
+      "source_urls": ["https://api.crossref.org/works/10.1109/transducers.2019.8808452", "https://api.crossref.org/works/10.1109/transducers.2019.8808812"]
+    },
+    {
+      "venue": "transducers",
+      "edition": 2025,
+      "record": "10.1109/transducers61432.2025.11109580",
+      "decision": "remove-repeated-author-slot",
+      "evidence": "The proceedings contents lists Xiaoyu Zhou once.",
+      "source_url": "https://www.proceedings.com/content/081/081922webtoc.pdf#page=42"
+    }
+  ]
+}
