@@ -579,10 +579,15 @@ def main():
         venue_filter = args.venue if args.venue else None
         year_filter = {int(args.year)} if args.year is not None else None
         print(f"Aggregating {field_cfg.name} via Biosciences aggregation runtime...")
-        aggregate_biosciences.run_aggregation(cache_dir, areas_json, target_out, include_non_education=False,
-                                             venues=venue_filter, years=year_filter)
+        research_works = aggregate_biosciences.run_aggregation(
+            cache_dir, areas_json, target_out, include_non_education=False,
+            venues=venue_filter, years=year_filter,
+        )
         aggregate_biosciences.run_aggregation(cache_dir, areas_json, target_out, include_non_education=True,
                                              venues=venue_filter, years=year_filter)
+        if args.stats:
+            with open(args.stats, 'w', encoding='utf-8') as handle:
+                json.dump({'metrics': {'works': research_works}}, handle)
         return
 
     default_out_dir = field_cfg.site_data_path

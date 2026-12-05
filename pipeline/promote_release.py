@@ -20,6 +20,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'pipeline'))
 from aggregation_runtime import available_cpus, digest_files  # noqa: E402
 from fields import add_field_argument, get_field  # noqa: E402
+from update_readme_stats import render_readme, write_readme  # noqa: E402
 
 INPUTS = {
     'registry': 'data/areas.json',
@@ -162,6 +163,8 @@ def main():
         if args.check_only:
             print(f'Candidate verified: {len(files)} cache files; no files promoted')
             return
+        readme = ROOT / 'README.md'
+        readme_stats = render_readme(ROOT, readme.read_text(encoding='utf-8'), (field.id, release))
         if not shutil.which('git-lfs'):
             raise ValueError('Install Git LFS before promoting raw cache data')
         required = subprocess.run(['git', 'config', '--get', 'filter.lfs.required'],
@@ -195,6 +198,7 @@ def main():
         for path in stale:
             path.unlink()
         check_inputs(manifest, field.areas_file)
+        write_readme(readme, readme_stats)
         atomic_copy(release / 'manifest.json', public / 'manifest.json')
         print(f'Promoted {len(files)} materialized cache files ({changed} changed LFS objects) and '
               f'validated public data into {field.site_data_dir}; removed {len(stale)} stale JSON files; '

@@ -327,6 +327,9 @@ def run_aggregation(cache_dir, areas_path, out_dir, include_non_education=False,
         meta = inst_meta.get(iid, {"name": iid, "country": "", "type": "education"})
         print(f"    {rank:2d}. {meta['name']} ({meta.get('country', '')}, {meta.get('type', '')}): {vals['adjusted_count']:.2f} score ({vals['pub_count']} papers)")
 
+    return research_works
+
+
 def main():
     parser = argparse.ArgumentParser(description="Aggregate Biosciences works.")
     add_field_argument(parser, default="biology")
