@@ -199,7 +199,8 @@ python3 pipeline/promote_release.py --field <field> --cache-dir <candidate-cache
 Promotion refuses a candidate built for another field, checks all source, input
 and artifact hashes again, copies the candidate cache into the field's cache
 (through Git LFS where it is tracked), removes data JSON for venues or areas the
-release no longer has, and writes the release manifest last. Copy accepted coverage/ranking snapshots from the candidate to
+release no longer has, updates the README dataset table, and writes the release
+manifest last. Copy accepted coverage/ranking snapshots from the candidate to
 `site/data` separately; they are not promotion artifacts. Keep the previous
 release until verification and publication finish.
 
@@ -208,12 +209,13 @@ With commit approval, create a review branch and stage only reviewed paths:
 ```sh
 git switch -c data/refresh-YYYY-MM-DD
 git add data/areas.json data/affiliation-map.csv data/excluded-works.csv \
-  data/institution-aliases.csv cache site/data site/index.html site/institution site/sitemap.xml
+  data/institution-aliases.csv cache site/data site/index.html site/institution \
+  site/sitemap.xml README.md
 ```
 
 For a sister field, stage its registry and `<site-data>` instead of the ECE
-paths. Biology's raw cache is not in Git, so a Biology release can only be
-rebuilt on a machine that holds `cache_biosciences/`.
+paths, plus `README.md`. Rebuilding Biology requires a local copy of
+`cache_biosciences/`.
 
 Never use `git add -A`. Exclude `.env`, `.tmp/`, `ai_temp/`, local settings,
 `data/institutions.json`, and generated dependency/build directories. State the
@@ -226,12 +228,15 @@ next command.
 
 **Before opening a PR.** A conflict-free merge only proves the text combined. Rebuild
 the branch on current `origin/main` (fetch first; the local `main` may be stale),
-resolve overlaps by hand, then run the three CI steps from a clean checkout of the
+resolve overlaps by hand, then run the CI checks from a clean checkout of the
 committed files: `python3 -m unittest discover -s tests -p 'test_*.py'`,
 `node --test tests/frontend/*.test.mjs`, then `node pipeline/prerender_site.mjs`
-(no `git diff` under `site/` afterwards) and `python3 pipeline/package_site.py --out
-<dir>`. A feature that is off unless configured (such as `facultyDataPath`) keeps
-rollback to a single `git revert` of the squash commit.
+(no `git diff` under `site/` afterwards), `python3 pipeline/update_readme_stats.py
+--check`, and `python3 pipeline/package_site.py --out <dir>`.
+Run `python3 pipeline/update_readme_stats.py` to regenerate the table from the
+committed release artifacts without promoting data. A feature that is off unless
+configured (such as `facultyDataPath`) keeps rollback to a single `git revert` of
+the squash commit.
 
 **Main is the live site.** Merge the PR into `main` before deploying, and deploy
 only from an up-to-date `main` checkout with a clean tree (`git switch main &&
@@ -239,8 +244,9 @@ git pull`). Never deploy from a feature branch or uncommitted files; the live si
 must always match `main`.
 
 **Merging deploys.** GitHub Actions does this automatically:
-`.github/workflows/check.yml` runs the tests, the prerender check and the packager
-on every PR, and `.github/workflows/deploy.yml` re-runs those checks on every push
+`.github/workflows/check.yml` runs the tests, checks the prerendered pages and
+README stats, and packages the site on every PR.
+`.github/workflows/deploy.yml` re-runs those checks on every push
 to `main`, deploys with Wrangler, and confirms the live `version.json` names the
 commit. Neither downloads Git LFS files. The commands below are the manual
 fallback (for example if Actions is down); run them only from a clean `main`.

@@ -13,11 +13,15 @@
 
 Ranking math runs in the browser over precomputed static JSON:
 
+<!-- BEGIN DATASET STATS -->
+
 | Site | Scope | Venues | Papers | Entries | Institutions |
 |---|---|---:|---:|---:|---:|
-| [ECERankings](https://ecerankings.eding.dev/) | ECE journals & conferences | 19 areas · 67 venues | 783,547 | 206,271 | 9,327 |
+| [ECERankings](https://ecerankings.eding.dev/) | ECE journals & conferences | 20 areas · 70 venues | 800,579 | 213,042 | 9,316 |
 | [BiologyRankings](https://ecerankings.eding.dev/biology/) | Biosciences & biomedical journals | 12 areas · 36 venues | 267,604 | 133,196 | 5,784 |
 | [EarthSpaceRankings](https://ecerankings.eding.dev/earth-space/) | Astronomy, planetary, geo & climate | 4 areas · 27 venues | 300,550 | 132,065 | 10,509 |
+
+<!-- END DATASET STATS -->
 
 Explore presets: [World rankings](https://ecerankings.eding.dev/#region=world) · [Circuits & Devices](https://ecerankings.eding.dev/#areas=circuits,devices) · [Compare Georgia Tech vs. MIT](https://ecerankings.eding.dev/#compare=I130701444,I63966007&view=compare)
 
