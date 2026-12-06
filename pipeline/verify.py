@@ -768,7 +768,7 @@ def phase2_normalization(areas, args, vy_stats, global_stats, nested_institution
     cluster_script = os.path.join(REPO_ROOT, "pipeline", "fix_campus_clusters.py")
     if os.path.exists(cluster_script):
         result = subprocess.run(
-            ["python3", cluster_script],
+            [sys.executable, cluster_script],
             capture_output=True, text=True, timeout=120
         )
         if result.returncode:
@@ -799,7 +799,7 @@ def phase2_normalization(areas, args, vy_stats, global_stats, nested_institution
         if not os.path.exists(script):
             continue
         result = subprocess.run(
-            ["python3", script],
+            [sys.executable, script],
             capture_output=True, text=True, timeout=600
         )
         if result.returncode:
