@@ -193,7 +193,8 @@ export async function build(siteDir = path.join(ROOT, 'site')) {
   const description = 'Institutions ranked by papers in selective electrical and computer engineering journals and conferences, ' +
     'by research area and year. Each paper is worth 1, split evenly among its authors and credited to the institutions they listed.';
   const graph = [
-    { '@type': 'WebSite', '@id': `${ORIGIN}#website`, name: 'ECERankings', url: ORIGIN },
+    // Google's site name for search results. The lowercase host goes last, as its fallback.
+    { '@type': 'WebSite', '@id': `${ORIGIN}#website`, name: 'ECERankings', alternateName: ['ECE Rankings', new URL(ORIGIN).host], url: ORIGIN },
     {
       '@type': 'Dataset', '@id': `${ORIGIN}#dataset`,
       name: 'ECERankings: research output of electrical and computer engineering institutions',
