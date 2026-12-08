@@ -252,7 +252,8 @@ function applyManifest(m) {
   const stamp = [m.generated_at, m.generated, m.built_at].find(
     (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/.test(v),
   );
-  if (stamp) {
+  // A packaged page is already dated with its deployment.
+  if (stamp && !$('data-stamp').hasAttribute('data-deployed')) {
     const date = new Date(stamp);
     $('data-stamp').textContent = `Updated ${date.toLocaleString('en-US', { month: 'long', day: 'numeric', year: 'numeric', hour: 'numeric', minute: 'numeric', timeZoneName: 'short', timeZone: 'America/Los_Angeles' })}`;
   }
