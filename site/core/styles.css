@@ -318,6 +318,9 @@ table.ranking.stale tbody { opacity: 0.45; }
 .ranking .sort-header:hover:not(:disabled) { background: none; color: var(--link); }
 .ranking .sort-header:disabled { color: var(--faint); cursor: default; }
 .ranking .sort-indicator { min-width: 1em; font-size: 10px; color: var(--muted); text-align: center; }
+.ranking thead th.faculty-cell { padding-inline: 2px; }
+.faculty-cell .sort-header { gap: 1px; }
+.faculty-cell .sort-header:focus-visible { outline-offset: 0; }
 .ranking .sort-header[data-state="improved"] .sort-indicator { color: var(--up); }
 .ranking .sort-header[data-state="declined"] .sort-indicator { color: var(--down); }
 .trend { display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px; vertical-align: middle; cursor: default; }

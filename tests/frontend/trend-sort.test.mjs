@@ -88,6 +88,36 @@ test('score mode leaves the default ranking order alone', () => {
   assert.deepEqual(sorted.map((r) => r.id), ['a', 'b', 'c', 'd', 'e']);
 });
 
+test('comparison windows stay disjoint and exclude partial years', () => {
+  assert.equal(R.trendWindows({ from: 2025, to: 2026 }, 2025), null);
+  for (let completeYears = 2; completeYears <= 10; completeYears++) {
+    const length = completeYears < 4 ? 1 : completeYears < 6 ? 2 : 3;
+    const last = 2015 + completeYears;
+    assert.deepEqual(R.trendWindows({ from: 2016, to: 2026 }, last), {
+      early: { from: 2016, to: 2015 + length },
+      late: { from: last - length + 1, to: last },
+    });
+  }
+});
+
+test('both windows rank only the same top 100 schools, including in the world view', () => {
+  const sel = { from: 2016, to: 2025, region: 'world', areas: ['x'] };
+  const schools = Array.from({ length: 102 }, (_, index) => ({ id: String(index) }));
+  const data = new Map([['x', [
+    { i: '0', y: 2016, p: 1, a: 1 }, { i: '0', y: 2018, p: 1, a: 4 },
+    { i: '0', y: 2023, p: 1, a: 3 },
+    { i: '1', y: 2016, p: 1, a: 4 }, { i: '1', y: 2025, p: 1, a: 4 },
+    { i: '2', y: 2025, p: 1, a: 1 },
+    { i: '100', y: 2018, p: 1, a: 100 }, { i: '101', y: 2023, p: 1, a: 100 },
+  ]]]);
+  const result = R.compareTrendRanks(sel, data, {}, schools, R.trendWindows(sel, 2025));
+  assert.equal(result.size, 100);
+  assert.deepEqual(result.get('0'), { early: 1, late: 2 });
+  assert.deepEqual(result.get('1'), { early: 2, late: 1 });
+  assert.deepEqual(result.get('2'), { early: null, late: 3 });
+  assert.equal(result.has('100'), false);
+});
+
 test('the table engine filters and sorts through the shared trend helpers', () => {
   const mainSource = readFileSync(path.join(siteDir, 'core', 'engine.js'), 'utf8');
   const context = vm.createContext({
@@ -105,6 +135,10 @@ test('the table engine filters and sorts through the shared trend helpers', () =
     { i: 'a', n: 'Alpha', y: 2020, p: 1, a: 1 },
     { i: 'b', n: 'Beta', y: 2020, p: 1, a: 3 },
     { i: 'c', n: 'Gamma', y: 2020, p: 1, a: 2 },
+    { i: 'a', n: 'Alpha', y: 2022, p: 1, a: 3 },
+    { i: 'c', n: 'Gamma', y: 2022, p: 1, a: 2 },
+    { i: 'b', n: 'Beta', y: 2022, p: 1, a: 1 },
+    { i: 'b', n: 'Beta', y: 2021, p: 1, a: 1 },
   ]]]);
   const sel = { from: 2020, to: 2023, region: 'world', areas: ['x'] };
   const rankings = R.computeRankings(sel, data, {
@@ -113,10 +147,7 @@ test('the table engine filters and sorts through the shared trend helpers', () =
     c: { name: 'Gamma', country: 'US' },
   });
   app.result = {
-    sel, data, rows: rankings, annualRanks: [
-      { year: 2020, ranks: new Map([['a', 3], ['b', 1], ['c', 2]]) },
-      { year: 2023, ranks: new Map([['a', 1], ['b', 3], ['c', 2]]) },
-    ],
+    sel, data, rows: rankings, windows: R.trendWindows(sel, 2023)
   };
 
   app.sort = 'improved';
@@ -124,7 +155,7 @@ test('the table engine filters and sorts through the shared trend helpers', () =
   app.sort = 'declined';
   assert.deepEqual(vm.runInContext('filteredRows()', context).map((r) => r.id), ['b', 'c', 'a']);
   app.sort = 'score';
-  assert.deepEqual(vm.runInContext('filteredRows()', context).map((r) => r.id), ['b', 'c', 'a']);
+  assert.deepEqual(vm.runInContext('filteredRows()', context).map((r) => r.id), rankings.map((r) => r.id));
 });
 
 test('engine and every sister site expose the Trend sort control', () => {
