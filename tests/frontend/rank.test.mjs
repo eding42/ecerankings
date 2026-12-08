@@ -206,3 +206,12 @@ test('granular venue data matches subset ranking', { skip: !existsSync(path.join
   assert.ok(rows[0].score > 0);
   assert.equal(rows[0].active, 1);
 });
+
+test('reportUrl prefills a GitHub issue naming the institution', () => {
+  const url = new URL(R.reportUrl({ name: 'Alpha & Beta U', id: 'https://openalex.org/I1', page: 'https://example.org/#open=I1' }));
+  assert.equal(url.origin + url.pathname, 'https://github.com/eding42/ecerankings/issues/new');
+  assert.equal(url.searchParams.get('title'), 'Problem with Alpha & Beta U');
+  const body = url.searchParams.get('body');
+  assert.match(body, /Institution: Alpha & Beta U \(https:\/\/openalex\.org\/I1\)/);
+  assert.match(body, /Page: https:\/\/example\.org\/#open=I1/);
+});

@@ -5,6 +5,7 @@ import {
   REGIONS, listAreas, defaultAreaIds, computeRankings, yearExtent, regionMatches,
   encodeState, decodeState, rankingsToCsv, shortVenueName, areaRanks, searchRows,
   nextTrendSort, netRankMovement, trendWindows, compareTrendRanks, sortRowsByTrend, sortRowsByMetric,
+  reportUrl,
 } from './rank.js';
 import { computeAnnualRanks, institutionHistory, renderRankHistory } from './rank-history.js';
 import { renderComparison, compareSchools, ALL_AREAS } from './comparison.js';
@@ -1225,7 +1226,8 @@ function detailRow(r, did) {
     `<div><dt><abbr data-metric="papers" tabindex="0" title="Distinct papers with at least one author at this institution.">Papers</abbr></dt><dd>${fmtInt.format(r.pubTotal)}</dd></div>${facultyTotal(r.id)}</dl>` +
     `<table class="breakdown"><caption>Credit by research area</caption>` +
     `<thead><tr><th scope="col">Area</th><th scope="col" class="num">Rank</th><th scope="col" class="num"><abbr data-metric="adj-count" tabindex="0" title="Each paper is worth 1, split evenly among its authors and their institutions.">Adj. count</abbr></th><th scope="col" class="num"><abbr data-metric="papers" tabindex="0" title="Distinct papers with at least one author at this institution.">Papers</abbr></th></tr></thead>` +
-    `<tbody>${body}</tbody></table></td></tr>`;
+    `<tbody>${body}</tbody></table>` +
+    `<p class="report"><a href="${esc(reportUrl({ name: r.name, id: r.id, page: typeof location === 'object' ? location.href : '' }))}" target="_blank" rel="noopener">Report a problem</a></p></td></tr>`;
 }
 
 // ---- Comparison mode -------------------------------------------------------

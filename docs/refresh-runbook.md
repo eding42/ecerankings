@@ -13,7 +13,7 @@ registry, cache, credited institution types and site data directory from
 |---|---|---|---|
 | `ece` | `data/areas.json` | `cache/` | `site/data/` |
 | `earth-space` | `data/areas_earth_space.json` | `cache/` (shared with ECE) | `site/earth-space/data/` |
-| `biology` | `data/areas_biosciences.json` | `cache_biosciences/` (not in Git) | `site/biology/data/` |
+| `biology` | `data/areas_biosciences.json` | `cache_biosciences/` | `site/biology/data/` |
 
 Below, `<field>`, `<cache>` and `<site-data>` stand for one row of this table.
 

@@ -301,7 +301,7 @@ ${areaRows}
         <nav class="inst-nears" aria-label="Ranked next to it">${card(i - 1, 'prev')}${card(i + 1, 'next')}</nav>
       </section>
     </div>
-    <p class="stamp">Updated ${updated}</p>`,
+    <p class="stamp">Updated ${updated} · <a href="${esc(R.reportUrl({ name: r.name, id: r.id, page: urlOf(i) }))}">Report a problem</a></p>`,
     }));
   });
 
