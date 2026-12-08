@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { facultyIndex, renderFacultyCount, facultyDefinition } from '../../site/core/faculty.js';
-import { app, DEFAULT_CONFIG, loadFacultyContext } from '../../site/core/engine.js';
+import { app, DEFAULT_CONFIG, filteredRows, loadFacultyContext } from '../../site/core/engine.js';
 
 const exported = JSON.parse(readFileSync(new URL('../../site/faculty/current.json', import.meta.url)));
 const data = { schema_version: 1, field: 'ece', policy_id: 'us-ece-affiliated-v4', metric_id: 'ece_affiliated_faculty',
@@ -92,4 +92,29 @@ test('public export contains only counts approved under its declared metric', ()
   assert.equal(index.size, exported.schools.length);
   assert.equal(exported.metric_id, 'ece_affiliated_faculty');
   assert.ok(exported.schools.every(s => s.policy_id === exported.policy_id));
+});
+
+test('faculty sorting uses verified counts in either direction and keeps unknowns last', () => {
+  const original = { result: app.result, faculty: app.faculty, query: app.query, sort: app.sort };
+  try {
+    const rows = ['a', 'b', 'c', 'd', 'e'].map((id, index) => ({
+      id, rank: index + 1, name: index < 4 ? `College ${id}` : 'Other School',
+    }));
+    app.result = { sel: { from: 2025, to: 2025 }, rows };
+    app.faculty = new Map([
+      ['a', null], ['b', { headcount: 10 }], ['c', { headcount: 0 }],
+      ['d', { headcount: 10 }], ['e', { headcount: 25 }],
+    ]);
+    app.sort = 'faculty-desc';
+    assert.deepEqual(filteredRows().map((row) => row.id), ['e', 'b', 'd', 'c', 'a']);
+    app.sort = 'faculty-asc';
+    assert.deepEqual(filteredRows().map((row) => row.id), ['c', 'b', 'd', 'e', 'a']);
+    app.query = 'College';
+    assert.deepEqual(filteredRows().map((row) => row.id), ['c', 'b', 'd', 'a']);
+    app.sort = 'score';
+    assert.deepEqual(filteredRows().map((row) => row.id), ['a', 'b', 'c', 'd']);
+    assert.deepEqual(rows.map((row) => row.id), ['a', 'b', 'c', 'd', 'e']);
+  } finally {
+    Object.assign(app, original);
+  }
 });

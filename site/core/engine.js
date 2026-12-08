@@ -4,7 +4,7 @@
 import {
   REGIONS, listAreas, defaultAreaIds, computeRankings, yearExtent, regionMatches,
   encodeState, decodeState, rankingsToCsv, shortVenueName, areaRanks, searchRows,
-  nextTrendSort, netRankMovement, sortRowsByTrend,
+  nextTrendSort, netRankMovement, trendWindows, compareTrendRanks, sortRowsByTrend, sortRowsByMetric,
 } from './rank.js';
 import { computeAnnualRanks, institutionHistory, renderRankHistory } from './rank-history.js';
 import { renderComparison, compareSchools, ALL_AREAS } from './comparison.js';
@@ -59,7 +59,7 @@ const app = {
   result: null,       // {sel, rows} for the last completed run
   shown: PAGE_SIZE,
   query: '',
-  sort: 'score',        // 'score' | 'improved' | 'declined' (Trend header)
+  sort: 'score',        // score, improved, declined, faculty-desc, faculty-asc
   expanded: new Set(),
   openVenues: new Set(), // set of area ids with open venue dropdown
   lastHash: null,
@@ -510,20 +510,20 @@ function bindHeaderTooltips(methodologyHref = (app.config && app.config.methodol
     currentTarget = target;
 
     const metric = target.dataset.metric;
-    const info = METRIC_TIPS[metric];
-    if (!info) return;
+    const description = target.getAttribute('title') || target.dataset.originalTitle;
+    if (!description) return;
 
     if (target.hasAttribute('title')) {
       target.dataset.originalTitle = target.getAttribute('title');
       target.removeAttribute('title');
     }
 
-    const linkHtml = info.link && methodologyHref
-      ? `<a href="${methodologyHref}" class="header-tooltip-link">${esc(info.linkText || 'Read methodology →')}</a>`
+    const linkHtml = metric === 'score' && methodologyHref
+      ? `<a href="${methodologyHref}" class="header-tooltip-link">Read methodology →</a>`
       : '';
     tip.innerHTML =
-      `<div class="header-tooltip-title">${esc(info.title)}</div>` +
-      `<p class="header-tooltip-desc">${esc(info.desc)}</p>` +
+      `<div class="header-tooltip-title">${esc((target.firstChild?.textContent || target.textContent).trim())}</div>` +
+      `<p class="header-tooltip-desc">${esc(description)}</p>` +
       linkHtml;
 
     tip.style.left = '-9999px';
@@ -623,6 +623,7 @@ function bindStaticEvents() {
   bindHeaderTooltips(app.config.methodologyHref);
   $('ranking-table').addEventListener('click', (e) => {
     if (e.target.closest('button[data-sort="trend"]')) cycleTrendSort();
+    if (e.target.closest('button[data-sort="faculty"]')) cycleFacultySort();
   });
   $('filters').addEventListener('submit', (e) => {
     e.preventDefault();
@@ -824,11 +825,9 @@ async function update() {
     }
 
     const rows = computeRankings(sel, activeData, app.institutions);
-    app.result = { sel, rows, data: activeData, annualRanks: null };
+    app.result = { sel, rows, data: activeData, windows: trendWindows(sel, app.latestComplete) };
     app.shown = PAGE_SIZE;
-    // A single year has no movement to sort by; fall back to score order.
-    if (sel.from === sel.to) app.sort = 'score';
-    if (app.sort !== 'score') ensureAnnualRanks(app.result);
+    if (!app.result.windows && isTrendSort()) app.sort = 'score';
     renderYearStrip(sel, activeData);
     revealOpenRows();
     renderTable();
@@ -940,6 +939,7 @@ function clearTable() {
   $('ranking-body').innerHTML = '';
   $('pager').hidden = true;
   $('export').disabled = true;
+  syncTrendSort();
 }
 
 function hideError() { $('error').hidden = true; $('error').innerHTML = ''; }
@@ -966,21 +966,32 @@ function showFatal(message) {
 
 function filteredRows() {
   if (!app.result) return [];
-  const rows = searchRows(app.result.rows, app.query);
-  return sortRowsByTrend(rows, app.sort, (r) => trendMovement(r, app.result));
+  const result = app.result;
+  const rows = searchRows(result.rows, app.query);
+  const order = facultySortOrder();
+  if (order !== 'none') {
+    return sortRowsByMetric(rows, order, (r) => app.faculty.get(r.id)?.headcount);
+  }
+  if (!isTrendSort() || !result.windows) return rows;
+  ensureTrendComparison(result);
+  const cohort = rows.filter((r) => result.trendRanks.has(r.id));
+  const sorted = sortRowsByTrend(cohort, app.sort, (r) => trendMovement(r, result));
+  return sorted.concat(rows.filter((r) => !result.trendRanks.has(r.id)));
 }
 
 function renderTable() {
   if (!app.result) return;
-  const { sel, rows: all } = app.result;
-  if (app.sort !== 'score') ensureAnnualRanks(app.result);
-  else if (sel.from !== sel.to) scheduleTrends(app.result);
+  const { rows: all } = app.result;
+  scheduleTrends(app.result);
   const rows = filteredRows();
   const visible = rows.slice(0, app.shown);
   let status;
   if (!all.length) status = 'No institutions have papers for these filters.';
   else if (app.query) status = `${fmtInt.format(rows.length)} of ${fmtInt.format(all.length)} institutions`;
   else status = `${fmtInt.format(all.length)} institutions`;
+  if (isTrendSort() && app.result.trendRanks?.size) {
+    status += ` · Trend compares top ${app.result.trendRanks.size} by score`;
+  }
   setStatus(status);
 
   syncFacultyColumn();
@@ -1015,7 +1026,16 @@ function renderTable() {
   }
 }
 
-// Rank in each year of the range, under the same areas, venues and region.
+function ensureTrendComparison(result) {
+  if (result.trendRanks || !result.windows) return;
+  const to = result.windows.late.to;
+  const completeRows = to === result.sel.to ? result.rows
+    : computeRankings({ ...result.sel, to }, result.data, app.institutions);
+  result.trendRanks = compareTrendRanks(
+    result.sel, result.data, app.institutions, completeRows, result.windows
+  );
+}
+
 function ensureAnnualRanks(result) {
   if (result.annualRanks) return;
   result.annualRanks = computeAnnualRanks({
@@ -1030,31 +1050,29 @@ function ensureAnnualRanks(result) {
 // Yearly ranks take a pass over the data per year, so the table paints first
 // and the trend column fills in afterwards.
 function scheduleTrends(result) {
-  if (result.annualRanks || result.trendsPending) return;
+  if (!result.windows || (result.annualRanks && result.trendRanks) || result.trendsPending) return;
   result.trendsPending = true;
   setTimeout(() => {
+    if (app.result !== result) return;
+    ensureTrendComparison(result);
     ensureAnnualRanks(result);
-    if (app.result === result) renderTable();
+    renderTable();
   }, 0);
 }
 
-// Non-partial yearly ranks. Unfinished years are left out: their ranks move as
-// papers are indexed, and a partial year would make every delta look temporary.
-function trendHistory(r, result) {
-  if (!result.annualRanks) return [];
-  return institutionHistory(result.annualRanks, r.id).filter((h) => !isPartialYear(h.year));
-}
-
-// Places moved from the first to the last ranked year, matching the number
-// shown beside the sparkline. null means there is no delta to sort by.
 function trendMovement(r, result) {
-  return netRankMovement(trendHistory(r, result));
+  const ranks = result.trendRanks?.get(r.id);
+  return ranks?.early != null && ranks.late != null ? ranks.early - ranks.late : null;
 }
 
-// Sparkline of yearly rank (up is better) and places moved, first year to last.
+function trendWindowLabel(window) {
+  return window.from === window.to ? String(window.from) : `${window.from}–${window.to}`;
+}
+
+// The sparkline shows annual ranks across the region. The badge uses the two windows.
 function trendCell(r, result) {
   if (!result.annualRanks) return '';
-  const history = trendHistory(r, result);
+  const history = institutionHistory(result.annualRanks, r.id).filter((h) => !isPartialYear(h.year));
   const points = history.filter((h) => h.rank !== null);
   if (history.length < 2 || points.length < 2) return '';
   const ranks = points.map((h) => h.rank);
@@ -1071,16 +1089,21 @@ function trendCell(r, result) {
     pen = true;
   }
   const end = points[points.length - 1];
-  const moved = netRankMovement(history);
+  const moved = trendMovement(r, result);
   let delta = '';
   if (moved !== null) {
-    delta = moved === 0
-      ? '<span class="trend-delta">–</span>'
-      : `<span class="trend-delta ${moved > 0 ? 'up' : 'down'}">${moved > 0 ? '▲' : '▼'}${fmtInt.format(Math.abs(moved))}</span>`;
+    const { early, late } = result.trendRanks.get(r.id);
+    const title = `${trendWindowLabel(result.windows.early)} #${early} → ${trendWindowLabel(result.windows.late)} #${late} among the top ${result.trendRanks.size}`;
+    const change = moved === 0 ? '–' : `${moved > 0 ? '▲' : '▼'}${fmtInt.format(Math.abs(moved))}`;
+    delta = `<span class="trend-delta${moved ? (moved > 0 ? ' up' : ' down') : ''}" title="${esc(title)}" aria-label="${esc(title)}">${change}</span>`;
   }
   const label = `Rank by year: ${history.map((h) => `${h.year} ${h.rank === null ? 'unranked' : `#${h.rank}`}`).join(', ')}`;
-  return `<span class="trend" title="${esc(label)}"><svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}">` +
-    `<path d="${d}"/><circle cx="${x(end.year).toFixed(1)}" cy="${y(end.rank).toFixed(1)}" r="2.5"/></svg>${delta}</span>`;
+  return `<span class="trend"><svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}">` +
+    `<title>${esc(label)}</title><path d="${d}"/><circle cx="${x(end.year).toFixed(1)}" cy="${y(end.rank).toFixed(1)}" r="2.5"/></svg>${delta}</span>`;
+}
+
+function isTrendSort() {
+  return app.sort === 'improved' || app.sort === 'declined';
 }
 
 // The Trend header is a real button: click (or Enter/Space) cycles score order,
@@ -1089,24 +1112,46 @@ function syncTrendSort() {
   const th = document.querySelector('#ranking-table thead th.trend-cell');
   const button = th?.querySelector('button[data-sort="trend"]');
   if (!th || !button) return;
-  const mode = app.sort;
+  const mode = isTrendSort() ? app.sort : 'score';
+  const windows = app.result?.windows;
+  const heading = windows && windows.early.from === windows.early.to ? 'Rank change' : 'Trend';
   th.setAttribute('aria-sort', mode === 'improved' ? 'descending' : mode === 'declined' ? 'ascending' : 'none');
   button.dataset.state = mode;
-  button.disabled = !app.result || app.result.sel.from === app.result.sel.to || app.result.rows.length < 2;
+  button.disabled = !windows || app.result.rows.length < 2;
+  button.firstChild.nodeValue = `${heading} `;
+  const description = windows
+    ? `Change in rank among the top schools by score, ${trendWindowLabel(windows.early)} vs. ${trendWindowLabel(windows.late)}.`
+    : 'Select at least two complete years to compare ranks.';
+  button.dataset.originalTitle = description;
+  if (button.hasAttribute('title')) button.title = description;
+  button.setAttribute('aria-description', description);
   const label = mode === 'improved'
-    ? 'Trend: most improved first. Sort by least improved.'
+    ? `${heading}, sort by largest drop`
     : mode === 'declined'
-      ? 'Trend: least improved first. Restore score order.'
-      : 'Sort by trend movement, most improved first.';
+      ? `${heading}, restore score order`
+      : `${heading}, sort by largest gain`;
   button.setAttribute('aria-label', label);
   const indicator = button.querySelector('.sort-indicator');
   if (indicator) indicator.textContent = mode === 'improved' ? '▲' : mode === 'declined' ? '▼' : '↕';
 }
 
 function cycleTrendSort() {
-  if (!app.result || app.result.sel.from === app.result.sel.to) return;
-  app.sort = nextTrendSort(app.sort);
-  if (app.sort !== 'score') ensureAnnualRanks(app.result);
+  if (!app.result?.windows) return;
+  app.sort = nextTrendSort(isTrendSort() ? app.sort : 'score');
+  app.shown = PAGE_SIZE;
+  renderTable();
+}
+
+function facultySortOrder() {
+  if (app.sort === 'faculty-desc') return 'descending';
+  if (app.sort === 'faculty-asc') return 'ascending';
+  return 'none';
+}
+
+function cycleFacultySort() {
+  if (!app.result) return;
+  const order = facultySortOrder();
+  app.sort = order === 'descending' ? 'faculty-asc' : order === 'ascending' ? 'score' : 'faculty-desc';
   app.shown = PAGE_SIZE;
   renderTable();
 }
@@ -1132,12 +1177,21 @@ function syncFacultyColumn() {
   const definition = facultyDefinition(app.faculty);
   const existing = row.querySelector('th.faculty-cell');
   if (!definition) { existing?.remove(); return; }
-  if (existing) return;
-  const th = document.createElement('th');
-  th.scope = 'col';
-  th.className = 'num opt faculty-cell';
-  th.innerHTML = `<abbr tabindex="0" title="${esc(definition)}">Faculty</abbr>`;
-  row.insertBefore(th, row.querySelector('th.trend-cell'));
+  const th = existing || document.createElement('th');
+  if (!existing) {
+    th.scope = 'col';
+    th.className = 'num opt faculty-cell';
+    th.innerHTML = '<button type="button" class="sort-header" data-sort="faculty">Faculty <span class="sort-indicator" aria-hidden="true"></span></button>';
+    row.insertBefore(th, row.querySelector('th.trend-cell'));
+  }
+  const order = facultySortOrder();
+  th.setAttribute('aria-sort', order);
+  const button = th.querySelector('button');
+  button.title = definition;
+  button.setAttribute('aria-label', order === 'descending' ? 'Sort by fewest faculty'
+    : order === 'ascending' ? 'Faculty, restore score order' : 'Sort by most faculty');
+  button.querySelector('.sort-indicator').textContent =
+    order === 'descending' ? '▼' : order === 'ascending' ? '▲' : '↕';
 }
 
 function facultyTotal(id) {

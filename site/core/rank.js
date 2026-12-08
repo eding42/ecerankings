@@ -296,6 +296,35 @@ export function yearExtent(dataByArea) {
 // Rows arrive in score order. The trend column can re-sort them by movement
 // without changing the rank numbers themselves.
 
+const TREND_COHORT_SIZE = 100;
+
+export function trendWindows(sel, latestComplete) {
+  const lastYear = Math.min(sel.to, latestComplete);
+  const length = Math.min(3, Math.floor((lastYear - sel.from + 1) / 2));
+  if (length < 1) return null;
+  return {
+    early: { from: sel.from, to: sel.from + length - 1 },
+    late: { from: lastYear - length + 1, to: lastYear },
+  };
+}
+
+export function compareTrendRanks(sel, data, institutions, completeRows, windows) {
+  const cohort = completeRows.slice(0, TREND_COHORT_SIZE);
+  const members = new Set(cohort.map((row) => row.id));
+  const cohortData = new Map(sel.areas.map((area) => [
+    area, data.get(area).filter((row) => members.has(row.i)),
+  ]));
+  const ranks = (window) => new Map(computeRankings(
+    { ...sel, ...window }, cohortData, institutions
+  ).map((row) => [row.id, row.rank]));
+  const early = ranks(windows.early);
+  const late = ranks(windows.late);
+  return new Map(cohort.map(({ id }) => [id, {
+    early: early.get(id) ?? null,
+    late: late.get(id) ?? null,
+  }]));
+}
+
 // Cycle for the Trend header: default score order, most improved, least improved.
 export function nextTrendSort(mode) {
   if (mode === 'score') return 'improved';
@@ -331,13 +360,18 @@ export function netRankMovement(history) {
  */
 export function sortRowsByTrend(rows, mode, movementOf) {
   if (mode !== 'improved' && mode !== 'declined') return rows;
-  const movements = new Map(rows.map((row) => [row.id, movementOf(row)]));
-  const direction = mode === 'improved' ? -1 : 1;
+  return sortRowsByMetric(rows, mode === 'improved' ? 'descending' : 'ascending', movementOf);
+}
+
+// Missing values come last in either direction, with score rank breaking ties.
+export function sortRowsByMetric(rows, order, valueOf) {
+  const values = new Map(rows.map((row) => [row.id, valueOf(row)]));
+  const direction = order === 'descending' ? -1 : 1;
   const byRank = (a, b) =>
     (a.rank ?? Infinity) - (b.rank ?? Infinity) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
   return [...rows].sort((a, b) => {
-    const ma = movements.get(a.id);
-    const mb = movements.get(b.id);
+    const ma = values.get(a.id);
+    const mb = values.get(b.id);
     const missingA = !Number.isFinite(ma);
     const missingB = !Number.isFinite(mb);
     if (missingA || missingB) {
