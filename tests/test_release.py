@@ -1,3 +1,4 @@
+import datetime
 import json
 import pathlib
 import sys
@@ -9,7 +10,7 @@ from unittest.mock import patch
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'pipeline'))
-from package_site import package, PACKAGE_MARKER, CORE_FILES
+from package_site import package, stamp_pages, PACKAGE_MARKER, CORE_FILES
 from prepare_refresh import preserve_paper_evidence, collection_evidence
 import promote_release as promotion
 import aggregate
@@ -104,6 +105,22 @@ class ReleaseTests(unittest.TestCase):
         (site / 'earth-space/data/a.json').write_text('[{"i": "x"}]')
         with self.assertRaisesRegex(ValueError, 'hash mismatch'):
             package(site, out)
+
+    def test_packaged_pages_are_dated_with_the_deployment(self):
+        pages = {
+            'index.html': '<p class="stamp" id="data-stamp">Updated December 6, 2026 at 1:00 PM PST</p>',
+            'sister.html': '<p class="stamp" id="data-stamp"></p>',
+            'school.html': '<p class="stamp">Updated December 6, 2026 at 1:00 PM PST · <a href="#">Report</a></p>',
+        }
+        for name, html in pages.items():
+            (self.path / name).write_text(html, encoding='utf-8')
+        stamp_pages(self.path, datetime.datetime(2026, 7, 5, 7, 5, tzinfo=datetime.timezone.utc))
+        got = {name: (self.path / name).read_text(encoding='utf-8') for name in pages}
+        text = 'Updated July 5, 2026 at 12:05 AM PDT'
+        marked = f'<p class="stamp" id="data-stamp" data-deployed>{text}</p>'
+        self.assertEqual(got['index.html'], marked)
+        self.assertEqual(got['sister.html'], marked)
+        self.assertEqual(got['school.html'], f'<p class="stamp">{text} · <a href="#">Report</a></p>')
 
     def test_lfs_promotion_keeps_a_cache_that_can_be_aggregated(self):
         source = self.path / 'source.jsonl'
