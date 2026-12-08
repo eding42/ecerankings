@@ -120,7 +120,6 @@ Consequences:
   example, has no affiliations). Maintainer decision, 2026-11-24.
 - **Current-faculty attribution mode**: designed above, not built.
 - **Second-tier venues**: no tiering yet.
-- **Corrections intake**: no public submission path.
 - **Biology clinical medicine** (JAMA, Lancet, NEJM families): deferred; see
   [biologyrankings-roadmap.md](biologyrankings-roadmap.md).
 

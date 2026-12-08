@@ -476,3 +476,16 @@ export function rankingsToCsv(rows, areaIds) {
   }
   return lines.join('\r\n') + '\r\n';
 }
+
+// Prefilled GitHub issue for a wrong number or affiliation on one institution.
+export function reportUrl({ name, id, page }) {
+  const body = [
+    `Institution: ${name} (${id})`,
+    page ? `Page: ${page}` : '',
+    '',
+    'What looks wrong?',
+    '',
+  ].join('\n');
+  const params = new URLSearchParams({ title: `Problem with ${name}`, body });
+  return `https://github.com/eding42/ecerankings/issues/new?${params}`;
+}
