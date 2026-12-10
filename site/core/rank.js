@@ -279,6 +279,20 @@ export function searchRows(rows, query, nameOf = (r) => r.name) {
   return scored.filter(([, m]) => m <= keep).map(([r]) => r);
 }
 
+// The table leaves out institutions with less than one paper's worth of credit
+// unless asked for them. Ranks and scores still count everyone.
+export const MIN_ADJ_COUNT = 1;
+
+// Splits rows at that cutoff, judged on the count as displayed (one decimal).
+// A list with nothing above it stays whole, so a search for a small
+// institution still finds it.
+export function splitLowCredit(rows) {
+  const isLow = (r) => Math.round(r.adjTotal * 10) < MIN_ADJ_COUNT * 10;
+  const main = rows.filter((r) => !isLow(r));
+  if (!main.length) return { main: rows, low: [] };
+  return { main, low: rows.filter(isLow) };
+}
+
 // Year extent across loaded area rows.
 export function yearExtent(dataByArea) {
   let min = Infinity;

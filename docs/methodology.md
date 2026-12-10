@@ -15,6 +15,8 @@ release is in [refresh-runbook.md](refresh-runbook.md).
   `(∏(1 + count_i))^(1/n) − 1`. Areas with zero papers still count toward `n`,
   which rewards breadth and resists single-area dominance.
 - **No citations.** Publication counts at selective venues only.
+- **Display cutoff.** Institutions with an adjusted count below 1 are hidden by
+  default. Ranks, scores and CSV downloads still include them.
 - **Whole institutions**, not departments or faculty rosters. OpenAlex
   institutions are used as reported, with no rollup to a parent, except for the
   Biology medical schools below. Duplicate IDs are folded through

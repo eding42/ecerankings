@@ -189,6 +189,37 @@ for (const name of (process.env.ECE_BROWSERS || 'chromium').split(',')) {
       await assertFits(page);
     });
 
+    await t.test('institutions with little credit are left out until asked for', async () => {
+      await page.goto('http://ece.test/#from=2016');
+      await ready(page);
+      await page.locator('#search').fill('NY');
+      const toggle = page.locator('#toggle-low-credit');
+      const listed = await page.locator('.inst-row').count();
+      assert.match(await toggle.textContent(), /^Show \d+ with adjusted count below 1$/);
+      await assertFits(page);
+      await toggle.scrollIntoViewIfNeeded();
+      await screenshot(page, `${name}-low-credit-hidden`);
+      await toggle.tap();
+      const everyone = await page.locator('.inst-row').count();
+      assert.ok(everyone > listed);
+      assert.match(await toggle.textContent(), /^Hide /);
+      await screenshot(page, `${name}-low-credit-shown`);
+      // A shared link to a left-out institution still opens it.
+      await page.locator('.inst').last().tap();
+      const url = page.url();
+      await page.goto('about:blank');
+      await page.goto(url);
+      await ready(page);
+      assert.equal(await page.locator('.detail').count(), 1);
+      // A search that only matches left-out institutions shows them.
+      await page.goto('http://ece.test/#from=2016');
+      await page.reload();
+      await ready(page);
+      await page.locator('#search').fill('New York Law School');
+      assert.equal(await page.locator('.inst-row').count(), 1);
+      assert.equal(await toggle.isVisible(), false);
+    });
+
     await t.test('desktop mouse layout and expanded details', async () => {
       const desktop = await browser.newPage({ viewport: { width: 1280, height: 900 } });
       try {
