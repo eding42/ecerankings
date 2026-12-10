@@ -145,6 +145,15 @@ test('untrusted URL years cannot create an unbounded option list', () => {
   assert.equal(value.to, 2025);
 });
 
+test('the low-credit cutoff follows the displayed count and never empties a list', () => {
+  const rows = [{ id: 'a', adjTotal: 12 }, { id: 'b', adjTotal: 0.99999 }, { id: 'c', adjTotal: 0.94 }, { id: 'd', adjTotal: 0.2 }];
+  const { main, low } = R.splitLowCredit(rows);
+  assert.deepEqual(main.map((r) => r.id), ['a', 'b']); // 0.99999 displays as 1.0
+  assert.deepEqual(low.map((r) => r.id), ['c', 'd']);
+  assert.deepEqual(R.splitLowCredit(low), { main: low, low: [] });
+  assert.deepEqual(R.splitLowCredit([]), { main: [], low: [] });
+});
+
 test('search finds abbreviations and word starts before loose substrings, keeping rank order', () => {
   const rows = [
     { name: 'Smith College' }, { name: 'Massachusetts Institute of Technology' },

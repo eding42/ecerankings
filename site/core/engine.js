@@ -5,7 +5,7 @@ import {
   REGIONS, listAreas, defaultAreaIds, computeRankings, yearExtent, regionMatches,
   encodeState, decodeState, rankingsToCsv, shortVenueName, areaRanks, searchRows,
   nextTrendSort, netRankMovement, trendWindows, compareTrendRanks, sortRowsByTrend, sortRowsByMetric,
-  reportUrl,
+  reportUrl, splitLowCredit, MIN_ADJ_COUNT,
 } from './rank.js';
 import { computeAnnualRanks, institutionHistory, renderRankHistory } from './rank-history.js';
 import { renderComparison, compareSchools, ALL_AREAS } from './comparison.js';
@@ -60,6 +60,7 @@ const app = {
   result: null,       // {sel, rows} for the last completed run
   shown: PAGE_SIZE,
   query: '',
+  showLowCredit: false,
   sort: 'score',        // score, improved, declined, faculty-desc, faculty-asc
   expanded: new Set(),
   openVenues: new Set(), // set of area ids with open venue dropdown
@@ -715,6 +716,10 @@ function bindStaticEvents() {
   });
   $('show-more')?.addEventListener('click', () => { app.shown += PAGE_SIZE; renderTable(); });
   $('show-all')?.addEventListener('click', () => { app.shown = Infinity; renderTable(); });
+  $('toggle-low-credit')?.addEventListener('click', () => {
+    app.showLowCredit = !app.showLowCredit;
+    renderTable();
+  });
   $('export').addEventListener('click', exportCsv);
   $('areas-done').addEventListener('click', () => {
     $('areas-panel').open = false;
@@ -940,6 +945,8 @@ function setStatus(text) { $('status').textContent = text; }
 function clearTable() {
   $('ranking-body').innerHTML = '';
   $('pager').hidden = true;
+  const toggle = $('toggle-low-credit');
+  if (toggle) toggle.parentElement.hidden = true;
   $('export').disabled = true;
   syncTrendSort();
 }
@@ -968,8 +975,12 @@ function showFatal(message) {
 
 function filteredRows() {
   if (!app.result) return [];
+  const matches = searchRows(app.result.rows, app.query);
+  return sortRows(app.showLowCredit ? matches : splitLowCredit(matches).main);
+}
+
+function sortRows(rows) {
   const result = app.result;
-  const rows = searchRows(result.rows, app.query);
   const order = facultySortOrder();
   if (order !== 'none') {
     return sortRowsByMetric(rows, order, (r) => app.faculty.get(r.id)?.headcount);
@@ -987,10 +998,11 @@ function renderTable() {
   scheduleTrends(app.result);
   const rows = filteredRows();
   const visible = rows.slice(0, app.shown);
+  const lowCount = splitLowCredit(searchRows(all, app.query)).low.length;
   let status;
   if (!all.length) status = 'No institutions have papers for these filters.';
   else if (app.query) status = `${fmtInt.format(rows.length)} of ${fmtInt.format(all.length)} institutions`;
-  else status = `${fmtInt.format(all.length)} institutions`;
+  else status = `${fmtInt.format(app.showLowCredit ? all.length : splitLowCredit(all).main.length)} institutions`;
   if (isTrendSort() && app.result.trendRanks?.size) {
     status += ` · Trend compares top ${app.result.trendRanks.size} by score`;
   }
@@ -1025,6 +1037,12 @@ function renderTable() {
   if (left > 0) {
     $('show-more').textContent = `Show ${fmtInt.format(Math.min(PAGE_SIZE, left))} more`;
     $('show-all').textContent = `Show all ${fmtInt.format(rows.length)}`;
+  }
+  // Offered at the end of the list, where the left-out rows would be.
+  const toggle = $('toggle-low-credit');
+  if (toggle) {
+    toggle.parentElement.hidden = !lowCount || left > 0;
+    toggle.textContent = `${app.showLowCredit ? 'Hide' : 'Show'} ${fmtInt.format(lowCount)} with adjusted count below ${MIN_ADJ_COUNT}`;
   }
 }
 
@@ -1183,7 +1201,7 @@ function syncFacultyColumn() {
   if (!existing) {
     th.scope = 'col';
     th.className = 'num opt faculty-cell';
-    th.innerHTML = '<button type="button" class="sort-header" data-sort="faculty">Faculty <span class="sort-indicator" aria-hidden="true"></span></button>';
+    th.innerHTML = '<button type="button" class="sort-header" data-sort="faculty" data-metric="faculty"><abbr>Faculty</abbr> <span class="sort-indicator" aria-hidden="true"></span></button>';
     row.insertBefore(th, row.querySelector('th.trend-cell'));
   }
   const order = facultySortOrder();
@@ -1199,7 +1217,7 @@ function syncFacultyColumn() {
 function facultyTotal(id) {
   const count = renderFacultyCount(app.faculty.get(id));
   if (!count) return '';
-  return `<div><dt><abbr tabindex="0" title="${esc(facultyDefinition(app.faculty))}">Faculty</abbr></dt><dd>${count}</dd></div>`;
+  return `<div><dt><abbr data-metric="faculty" tabindex="0" title="${esc(facultyDefinition(app.faculty))}">Faculty</abbr></dt><dd>${count}</dd></div>`;
 }
 
 function detailRow(r, did) {
@@ -1256,6 +1274,7 @@ function readOpenHash() {
 // A shared link may open a school beyond the first page; show enough rows.
 function revealOpenRows() {
   if (!app.revealOpen || !app.result) return;
+  if (splitLowCredit(app.result.rows).low.some((r) => app.expanded.has(r.id))) app.showLowCredit = true;
   const rows = filteredRows();
   const last = Math.max(-1, ...rows.map((r, i) => (app.expanded.has(r.id) ? i : -1)));
   if (last >= 0) app.shown = Math.max(PAGE_SIZE, Math.ceil((last + 1) / PAGE_SIZE) * PAGE_SIZE);
