@@ -20,6 +20,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'pipeline'))
 from aggregation_runtime import available_cpus, digest_files  # noqa: E402
 from fields import add_field_argument, get_field  # noqa: E402
+from institution_umbrellas import BIOLOGY_RULES, RELEASE_ARTIFACT  # noqa: E402
 from update_readme_stats import render_readme, write_readme  # noqa: E402
 
 INPUTS = {
@@ -44,8 +45,17 @@ def digest(path):
 
 def check_inputs(manifest, registry='data/areas.json'):
     inputs = {**INPUTS, 'registry': registry}
-    for name, expected in manifest['input_hashes'].items():
-        if name not in inputs or digest(ROOT / inputs[name]) != expected:
+    hashes = manifest['input_hashes']
+    if manifest.get('scenario'):
+        raise ValueError('A comparison preview cannot be promoted')
+    if manifest.get('field') == 'biology' and (ROOT / BIOLOGY_RULES).is_file():
+        inputs['institution_umbrellas'] = BIOLOGY_RULES
+        if 'institution_umbrellas' not in hashes:
+            raise ValueError('Biology candidate omits the approved umbrella rules')
+        if manifest['artifacts'].get(RELEASE_ARTIFACT, {}).get('sha256') != hashes['institution_umbrellas']:
+            raise ValueError('Biology candidate omits the matching umbrella rules artifact')
+    for name, expected in hashes.items():
+        if name not in inputs or not (ROOT / inputs[name]).is_file() or digest(ROOT / inputs[name]) != expected:
             raise ValueError(f'Curated input changed since build: {name}')
     for name, expected in manifest.get('code_hashes', {}).items():
         source = (ROOT / name).resolve()

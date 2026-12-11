@@ -160,6 +160,12 @@ Biology's aggregator also produces all-institution tables; the release keeps the
 education-only tables the site ranks. Direct aggregation must always be
 followed by splitting.
 
+When present, `data/institution-umbrellas-biology.json` supplies the reviewed
+Biology rules. The builder copies the rules into the candidate and records their
+hash. Promotion checks that copy against the rules in the checkout.
+Passing `--institution-umbrellas` to the builder creates a comparison preview
+that cannot be promoted.
+
 ## 3. Verify before promotion
 
 ```sh

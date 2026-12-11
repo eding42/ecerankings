@@ -15,16 +15,19 @@ import json
 import math
 import multiprocessing
 import pathlib
+import shutil
 import subprocess
 import sys
 
 from aggregation_runtime import available_cpus, digest_files, select_executor
 from fields import add_field_argument, get_field
+from institution_umbrellas import BIOLOGY_RULES, RELEASE_ARTIFACT
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 LIVE_RECORDS = 'data/refresh/institution-records-2026-10-28.json'
 CODE_FILES = ['pipeline/aggregate.py', 'pipeline/aggregate_biosciences.py',
               'pipeline/aggregation_runtime.py', 'pipeline/fields.py',
+              'pipeline/institution_umbrellas.py',
               'pipeline/workkey.py', 'pipeline/split.py', 'pipeline/build_release.py',
               'pipeline/verify.py', 'pipeline/promote_release.py']
 
@@ -294,11 +297,19 @@ def main():
     parser.add_argument('--aggregation-cache-dir', type=pathlib.Path,
                         default=ROOT / '.tmp/aggregation-cache')
     parser.add_argument('--no-aggregation-cache', action='store_true')
+    parser.add_argument('--institution-umbrellas', type=pathlib.Path,
+                        help='Reviewed Biology umbrella scenario, for staged comparison')
     parser.add_argument('--refresh-manifest', type=pathlib.Path,
                         required=True,
                         help='Evidence of accepted fresh and retained cache files')
     args = parser.parse_args()
     field = get_field(args.field)
+    if args.institution_umbrellas and field.id != 'biology':
+        parser.error('--institution-umbrellas is available for Biology only')
+    approved_umbrellas = ROOT / BIOLOGY_RULES
+    umbrella_path = args.institution_umbrellas
+    if umbrella_path is None and field.id == 'biology' and approved_umbrellas.is_file():
+        umbrella_path = approved_umbrellas
     if args.workers is not None and args.workers < 1:
         parser.error('--workers must be positive')
     if not args.sequential:
@@ -328,6 +339,7 @@ def main():
         'data/institutions.json', LIVE_RECORDS]
         if (ROOT / path).exists()}
     code_hashes = {path: digest(ROOT / path) for path in CODE_FILES}
+    umbrella_hash = digest(umbrella_path) if umbrella_path else None
     output.mkdir(parents=True)
     registry = json.loads((ROOT / field.areas_file).read_text())
     command = [sys.executable, str(ROOT / 'pipeline/aggregate.py'), '--field', field.id, '--all-cached',
@@ -341,11 +353,17 @@ def main():
         command.append('--sequential')
     if args.no_aggregation_cache:
         command.append('--no-aggregation-cache')
+    if umbrella_path:
+        umbrella_copy = output / RELEASE_ARTIFACT
+        shutil.copyfile(umbrella_path, umbrella_copy)
+        if digest(umbrella_copy) != umbrella_hash:
+            raise ValueError('Umbrella decisions changed while copying the staged input')
+        command.extend(['--institution-umbrellas', str(umbrella_copy)])
     with (output / 'aggregate.log').open('w') as log:
         subprocess.run(command, cwd=ROOT, stdout=log, stderr=subprocess.STDOUT, check=True)
     if (output / 'inst-area-year_edu_only.csv').exists():
         # Biology's aggregator writes education-only and all-institution tables
-        # (with hospital rollup). The site ranks the education-only tables.
+        # in the standard run. The site ranks the education-only tables.
         for table in ('inst-area-year', 'inst-venue-year'):
             (output / f'{table}_edu_only.csv').replace(output / f'{table}.csv')
         for extra in output.glob('*_all_insts.csv'):
@@ -362,6 +380,8 @@ def main():
     result = validate(output, registry, workers=workers)
     if any(digest(ROOT / path) != value for path, value in initial_hashes.items()):
         raise ValueError('Curated inputs changed during release build; rebuild from a stable input set')
+    if umbrella_hash and (digest(umbrella_path) != umbrella_hash or digest(umbrella_copy) != umbrella_hash):
+        raise ValueError('Umbrella decisions changed during release build')
     if any(digest(ROOT / path) != value for path, value in code_hashes.items()):
         raise ValueError('Build code changed during release build')
     final_cache = {(p.parts[-3], p.parts[-2]): p for p in args.cache_dir.glob('*/*/works.jsonl')}
@@ -377,6 +397,8 @@ def main():
                        ('institution_metadata_refresh', LIVE_RECORDS)):
         if path in initial_hashes:
             public_inputs[name] = initial_hashes[path]
+    if umbrella_hash:
+        public_inputs['institution_umbrellas'] = umbrella_hash
     artifacts = {str(path.relative_to(output)): {'sha256': digest(path), 'bytes': path.stat().st_size}
                  for path in sorted(output.rglob('*')) if path.is_file() and path.suffix in ('.csv', '.json')}
     revision = subprocess.run(['git', 'rev-parse', 'HEAD'], cwd=ROOT,
@@ -404,6 +426,10 @@ def main():
                 'input_hashes': public_inputs, 'artifacts': artifacts, 'validation': result,
                 'refresh': refresh,
                 'coverage_note': 'Source indexing and affiliation coverage vary by venue and year. Carried-forward scopes were not refreshed in this build.'}
+    if umbrella_hash:
+        manifest['methodology'] += ' Reviewed umbrella decisions apply within their dated intervals.'
+    if args.institution_umbrellas:
+        manifest['scenario'] = 'Staged Biology umbrella comparison'
     (output / 'manifest.json').write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + '\n')
     print(json.dumps(result, indent=2))
 
