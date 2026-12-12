@@ -66,7 +66,8 @@ const AREA_LABELS = {
 // "IEEE Transactions on Robotics" -> "IEEE Trans. Robotics".
 export function shortVenueName(display) {
   const acronym = /\(([^()]+)\)\s*$/.exec(display);
-  if (acronym) return acronym[1];
+  // Multiword suffixes describe the subject filter, not the venue.
+  if (acronym) return /\s/.test(acronym[1]) ? display.slice(0, acronym.index).trim() : acronym[1];
   return display
     .replace(/^Symposium on /, '')
     .replace(/ \/ .*$/, '')

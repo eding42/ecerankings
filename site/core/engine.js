@@ -1243,15 +1243,14 @@ async function showUnits(container, { from, to }) {
     const records = (index.get(id) || []).filter(d => d.from_year <= to && d.to_year >= from)
       .sort((a, b) => a.name.localeCompare(b.name));
     if (!records.length) return;
-    const items = records.map(d => {
-      const partners = d.targets.filter(t => t.id !== id).map(t => t.name);
-      const shared = partners.length ? ' · Shared with ' + esc(partners.join(', ')) : '';
-      const source = /^https?:\/\//.test(d.evidence_url)
-        ? ' <a href="' + esc(d.evidence_url) + '" target="_blank" rel="noopener">Source</a>' : '';
-      return `<li><strong>${esc(d.name)}</strong> · ${d.from_year}–${d.to_year}${shared}<br>${esc(d.note)}${source}</li>`;
+    const units = new Map(records.map(d => [d.unit_id, d]));
+    const items = Array.from(units.values(), d => {
+      const name = esc(d.name);
+      return /^https?:\/\//.test(d.evidence_url)
+        ? `<li><a href="${esc(d.evidence_url)}" target="_blank" rel="noopener">${name}</a></li>`
+        : `<li>${name}</li>`;
     });
-    container.innerHTML = `<details><summary>Included units (${new Set(records.map(d => d.unit_id)).size})</summary>
-      <p>These rules apply to affiliations in the selected years. <a href="../methodology.html">How credit is shared</a></p>
+    container.innerHTML = `<details><summary>Included units (${units.size})</summary>
       <ul>${items.join('')}</ul></details>`;
   } catch {
     unitIndex = undefined;

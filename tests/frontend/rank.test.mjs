@@ -224,3 +224,11 @@ test('reportUrl prefills a GitHub issue naming the institution', () => {
   assert.match(body, /Institution: Alpha & Beta U \(https:\/\/openalex\.org\/I1\)/);
   assert.match(body, /Page: https:\/\/example\.org\/#open=I1/);
 });
+
+test('venue labels distinguish scoped journals and preserve conference acronyms', () => {
+  for (const journal of ['Nature', 'Science', 'PNAS']) {
+    assert.equal(R.shortVenueName(journal + ' (Life, Health & Bioengineering)'), journal);
+  }
+  assert.equal(R.shortVenueName('Science (Astronomy & Astrophysics)'), 'Science');
+  assert.equal(R.shortVenueName('Design Automation Conference (DAC)'), 'DAC');
+});
