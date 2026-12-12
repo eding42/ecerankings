@@ -249,19 +249,17 @@ for (const name of (process.env.ECE_BROWSERS || 'chromium').split(',')) {
           await sub.setViewportSize({ width: 390, height: 844 });
           const overflow = await sub.evaluate(() => document.documentElement.scrollWidth - innerWidth);
           assert.ok(overflow <= 1, `${slug} overflows at 390px by ${overflow}px`);
-          const picker = sub.getByLabel('Color theme');
           await sub.emulateMedia({ colorScheme: 'light' });
-          await picker.selectOption('dark');
+          await sub.getByRole('button', { name: 'Switch to dark mode' }).click();
           await sub.reload();
-          assert.equal(await picker.inputValue(), 'dark');
           assert.equal(await sub.evaluate(() => getComputedStyle(document.documentElement).colorScheme), 'dark');
-          await picker.selectOption('system');
+          await sub.getByRole('button', { name: 'Switch to light mode' }).click();
           assert.equal(await sub.evaluate(() => getComputedStyle(document.documentElement).colorScheme), 'light');
           if (slug !== 'coverage') await ready(sub);
           if (slug === 'biology') {
             await sub.locator('.inst').filter({ hasText: 'Stanford University' }).first().click();
             await sub.locator('[data-units] summary').click();
-            assert.match(await sub.locator('[data-units]').innerText(), /Stanford Health Care/);
+            assert.equal(await sub.getByRole('link', { name: 'Stanford Health Care', exact: true }).count(), 1);
             await assertFits(sub);
           }
           await screenshot(sub, `${name}-${slug}-390`);

@@ -32,5 +32,7 @@
   overflow-wrap: anywhere;
 }
 [data-units] summary { cursor: pointer; color: var(--link); font-weight: 600; }
-[data-units] ul { padding-left: 1.25em; }
-[data-units] li { margin: .75em 0; }
+[data-units] ul { list-style: none; margin: 6px 0 0; padding-left: 1.1em; }
+[data-units] li { padding: 3px 0; }
+[data-units] a { color: var(--text-2); }
+[data-units] a:hover { color: var(--link); }
