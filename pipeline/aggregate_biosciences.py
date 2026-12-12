@@ -128,21 +128,38 @@ def is_research_article(w, vkey):
     return True
 
 def resolve_authorship(author, include_non_education=False, *, affiliation_map=None,
-                       aliases=None, institution_metadata=None):
+                       aliases=None, institution_metadata=None, umbrellas=None, year=None):
     """Shared Biology resolution, including the medical school merges."""
     insts = author.get("institutions") or []
     if not insts and affiliation_map:
         raw = author.get("raw_affiliations") or author.get("raw_affiliation_strings") or []
         insts = resolve_raw_affiliations(raw, affiliation_map)
     valid_targets = {}
+    aliases = aliases or {}
+    listed = set()
+    if umbrellas is not None:
+        for institution in insts:
+            iid = institution_id(institution.get("id"))
+            if iid:
+                listed.add(aliases.get(iid, (iid, None))[0])
 
     for i in insts:
         iid = institution_id(i.get("id"))
         if not iid:
             continue
         itype = type_corrections().get(iid, i.get("type"))
-        canonical_id, canonical_name = (aliases or {}).get(iid, (iid, None))
-        target_id = INSTITUTION_ROLLUP.get(canonical_id, canonical_id)
+        canonical_id, canonical_name = aliases.get(iid, (iid, None))
+        umbrella_targets = umbrellas.targets(canonical_id, year) if umbrellas is not None else None
+        if umbrella_targets:
+            named_targets = [target for target in umbrella_targets if target.id in listed]
+            for target in named_targets or umbrella_targets:
+                valid_targets[target.id] = {
+                    "name": target.name, "country": target.country, "type": "education",
+                }
+            continue
+        target_id = canonical_id
+        if umbrella_targets is None:
+            target_id = INSTITUTION_ROLLUP.get(canonical_id, canonical_id)
         target_name = CANONICAL_NAMES.get(target_id) or canonical_name or i.get("display_name") or target_id
         target_country = i.get("country_code")
         if not target_country and institution_metadata:
@@ -164,7 +181,8 @@ def resolve_authorship(author, include_non_education=False, *, affiliation_map=N
     return valid_targets
 
 
-def run_aggregation(cache_dir, areas_path, out_dir, include_non_education=False, venues=None, years=None):
+def run_aggregation(cache_dir, areas_path, out_dir, include_non_education=False, venues=None, years=None,
+                    umbrellas=None):
     os.makedirs(out_dir, exist_ok=True)
     registry = load_registry(areas_path)
     affiliation_map = prepare_affiliation_map(load_affiliation_map())
@@ -236,7 +254,7 @@ def run_aggregation(cache_dir, areas_path, out_dir, include_non_education=False,
                         total_authorships += 1
                         valid_targets = resolve_authorship(
                             a, include_non_education, affiliation_map=affiliation_map,
-                            aliases=aliases, institution_metadata=institution_metadata,
+                            aliases=aliases, institution_metadata=institution_metadata, umbrellas=umbrellas, year=year,
                         )
 
                         if not valid_targets:

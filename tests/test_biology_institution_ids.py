@@ -8,6 +8,7 @@ from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / 'pipeline'))
 import aggregate_biosciences as bio  # noqa: E402
+from institution_umbrellas import Umbrellas  # noqa: E402
 
 # Copied from the OpenAlex institution records, never from memory. Before adding
 # an ID, open https://api.openalex.org/institutions/<id> and copy display_name.
@@ -102,6 +103,30 @@ class BiologyCreditTests(unittest.TestCase):
         self.assertEqual(
             credited(institution('I4210087915', kind='healthcare'), institution('I136199984')),
             {url('I136199984'): 'I136199984'})
+
+    def test_staged_shared_unit_credits_all_owners_until_one_is_named(self):
+        unit = institution('I2802422659', kind='healthcare')
+        harvard = institution('I136199984', kind='healthcare')
+        unrelated = institution('I32971472')
+        rule = {'unit_id': url('I2802422659'), 'from_year': 2018, 'to_year': 2022,
+                'targets': [
+                    {'id': url('I136199984'), 'name': 'Harvard University', 'country': 'US'},
+                    {'id': url('I63966007'), 'name': 'Massachusetts Institute of Technology', 'country': 'US'},
+                ]}
+        scenario = {'schema_version': 1, 'field': 'biology', 'from_year': 2016,
+                    'to_year': 2025, 'decisions': [rule]}
+        with tempfile.TemporaryDirectory() as tmp:
+            path = pathlib.Path(tmp) / 'scenario.json'
+            path.write_text(json.dumps(scenario))
+            umbrellas = Umbrellas(path)
+
+        def resolve(*institutions, year):
+            return set(bio.resolve_authorship({'institutions': institutions}, umbrellas=umbrellas, year=year))
+
+        self.assertEqual(resolve(unit, year=2017), set())
+        self.assertEqual(resolve(unit, year=2023), set())
+        self.assertEqual(resolve(unit, year=2018), {url('I136199984'), url('I63966007')})
+        self.assertEqual(resolve(unit, harvard, unrelated, year=2022), {url('I136199984'), url('I32971472')})
 
     def test_merged_university_outside_the_us_keeps_its_country(self):
         work = {'id': 'w1', 'title': 'A study', 'type': 'article', 'authorships': [

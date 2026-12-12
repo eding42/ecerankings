@@ -151,6 +151,30 @@ class ReleaseTests(unittest.TestCase):
                     promotion.export_lfs(source, target, digest)
         self.assertEqual(target.read_text(), 'previous')
 
+    def test_biology_promotion_requires_the_approved_rules_and_matching_artifact(self):
+        rules = self.path / promotion.BIOLOGY_RULES
+        rules.parent.mkdir()
+        rules.write_text('approved rules')
+        digest = promotion.digest(rules)
+        manifest = {
+            'field': 'biology',
+            'input_hashes': {'institution_umbrellas': digest},
+            'artifacts': {promotion.RELEASE_ARTIFACT: {'sha256': digest}},
+        }
+        with patch.object(promotion, 'ROOT', self.path):
+            promotion.check_inputs(manifest)
+            with self.assertRaisesRegex(ValueError, 'preview cannot be promoted'):
+                promotion.check_inputs({**manifest, 'scenario': 'preview'})
+            with self.assertRaisesRegex(ValueError, 'omits the approved'):
+                promotion.check_inputs({**manifest, 'input_hashes': {}})
+            with self.assertRaisesRegex(ValueError, 'matching umbrella rules artifact'):
+                promotion.check_inputs({**manifest, 'artifacts': {}})
+            with self.assertRaisesRegex(ValueError, 'Curated input changed'):
+                promotion.check_inputs({**manifest, 'field': 'ece'})
+            rules.write_text('changed rules')
+            with self.assertRaisesRegex(ValueError, 'Curated input changed'):
+                promotion.check_inputs(manifest)
+
     def test_profile_affiliations_cannot_be_carried_into_historical_evidence(self):
         old = {'source': 'semanticscholar', 'authorships': [{'author_name': 'Author', 'raw_affiliations': ['Current University']}]}
         fresh = {'authorships': [{'author_name': 'Author', 'raw_affiliations': [], 'institutions': []}]}

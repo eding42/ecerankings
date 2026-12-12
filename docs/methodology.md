@@ -19,22 +19,18 @@ release is in [refresh-runbook.md](refresh-runbook.md).
   default. Ranks, scores and CSV downloads still include them.
 - **Whole institutions**, not departments or faculty rosters. OpenAlex
   institutions are used as reported, with no rollup to a parent, except for the
-  Biology medical schools below. Duplicate IDs are folded through
+  reviewed Biology units below. Duplicate IDs are folded through
   `data/institution-aliases.csv` only when name and country both match.
-- **Biology medical schools and hospitals.** The separately recorded medical
-  schools in `MEDICAL_SCHOOLS` (`pipeline/aggregate_biosciences.py`) count
-  toward their one parent university. The list is not exhaustive. A hospital,
-  medical center or health system is never rolled up: an authorship tagged only with
-  one credits no university, whoever owns it. Standalone and university-system
-  medical schools, jointly run schools, foreign branch campuses, and schools
-  that were independent for most of the ranked years stay separate. The
-  affiliation map rules below still apply to authorships with no native
-  OpenAlex institution.
-  Deferred: some university medical centers that OpenAlex types as healthcare
-  (for example Columbia University Irving Medical Center, Erasmus MC and Leiden
-  University Medical Center) may contain the medical school. Their authors get
-  no university credit unless a university is also listed. Counting any of them
-  needs a source-checked decision for each center.
+- **Biology labs, institutes and hospitals.** A reviewed unit that a university
+  owns or runs counts toward that university, including units it runs jointly
+  with an agency or hospital. If several universities run it, they split the
+  credit evenly. When an author lists any of those universities directly, only
+  the directly listed ones receive credit for the unit. Independent units,
+  universities, separately ranked campuses and branch campuses abroad stay
+  separate. Hosting, funding or minority membership alone leaves a unit
+  separate. Credit follows changes in ownership. A rename or closure within the
+  same university preserves its attribution. Individual decisions are recorded
+  in `data/institution-umbrellas-biology.json`. The list covers reviewed units.
 - **Credited institution types** are set per field in `data/fields.json`:
   education only for ECE and Biology; education, facility, government and
   nonprofit for Earth & Space, where national labs and observatories do much of

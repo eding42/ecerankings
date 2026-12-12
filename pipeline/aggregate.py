@@ -551,6 +551,7 @@ def main():
     parser.add_argument("--credit-types", default=None,
                         help="Comma-separated institution types to credit (default: field-specific credit types)")
     parser.add_argument("--out", default=None, help="Output directory (required unless --in-place is passed)")
+    parser.add_argument("--institution-umbrellas", help="Reviewed decisions for a staged Biology comparison")
     parser.add_argument("--in-place", action="store_true",
                         help="Allow unscoped runs to write into the field's default output directory")
     args = parser.parse_args()
@@ -558,6 +559,13 @@ def main():
         parser.error('--workers must be positive')
 
     field_cfg = get_field(args.field) if args.field else get_field("ece")
+    umbrellas = None
+    if args.institution_umbrellas:
+        public_path = os.path.realpath(field_cfg.site_data_path)
+        if field_cfg.id != 'biology' or not args.out or os.path.commonpath([public_path, os.path.realpath(args.out)]) == public_path:
+            parser.error('--institution-umbrellas requires a Biology output outside the published data directory')
+        from institution_umbrellas import Umbrellas
+        umbrellas = Umbrellas(args.institution_umbrellas)
     cache_dir = args.cache_dir or field_cfg.cache_path
     areas_json = args.areas_json or field_cfg.areas_path
     credit_types_arg = args.credit_types or ",".join(field_cfg.default_credit_types)
@@ -581,10 +589,11 @@ def main():
         print(f"Aggregating {field_cfg.name} via Biosciences aggregation runtime...")
         research_works = aggregate_biosciences.run_aggregation(
             cache_dir, areas_json, target_out, include_non_education=False,
-            venues=venue_filter, years=year_filter,
+            venues=venue_filter, years=year_filter, umbrellas=umbrellas,
         )
-        aggregate_biosciences.run_aggregation(cache_dir, areas_json, target_out, include_non_education=True,
-                                             venues=venue_filter, years=year_filter)
+        if umbrellas is None:
+            aggregate_biosciences.run_aggregation(cache_dir, areas_json, target_out, include_non_education=True,
+                                                 venues=venue_filter, years=year_filter)
         if args.stats:
             with open(args.stats, 'w', encoding='utf-8') as handle:
                 json.dump({'metrics': {'works': research_works}}, handle)
