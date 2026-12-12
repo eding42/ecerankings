@@ -1029,6 +1029,9 @@ function renderTable() {
     if (open) html += detailRow(r, did);
   }
   $('ranking-body').innerHTML = html;
+  for (const container of $('ranking-body').querySelectorAll('[data-units]')) {
+    showUnits(container, app.sel);
+  }
   $('export').disabled = !all.length;
   syncTrendSort();
 
@@ -1220,6 +1223,42 @@ function facultyTotal(id) {
   return `<div><dt><abbr data-metric="faculty" tabindex="0" title="${esc(facultyDefinition(app.faculty))}">Faculty</abbr></dt><dd>${count}</dd></div>`;
 }
 
+// Fetch the release decisions only when a Biology row is first expanded.
+let unitIndex;
+async function showUnits(container, { from, to }) {
+  const id = container.dataset.units;
+  try {
+    unitIndex ??= Promise.all([fetchJson('data/institution-umbrellas.json'), fetchJson('unit-names.json')])
+      .then(([{ decisions }, names]) => {
+        const index = new Map();
+        for (const decision of decisions) {
+          for (const target of decision.targets) {
+            if (!index.has(target.id)) index.set(target.id, []);
+            index.get(target.id).push({ ...decision, name: names[decision.unit_id] || decision.unit_id });
+          }
+        }
+        return index;
+      });
+    const index = await unitIndex;
+    const records = (index.get(id) || []).filter(d => d.from_year <= to && d.to_year >= from)
+      .sort((a, b) => a.name.localeCompare(b.name));
+    if (!records.length) return;
+    const items = records.map(d => {
+      const partners = d.targets.filter(t => t.id !== id).map(t => t.name);
+      const shared = partners.length ? ' · Shared with ' + esc(partners.join(', ')) : '';
+      const source = /^https?:\/\//.test(d.evidence_url)
+        ? ' <a href="' + esc(d.evidence_url) + '" target="_blank" rel="noopener">Source</a>' : '';
+      return `<li><strong>${esc(d.name)}</strong> · ${d.from_year}–${d.to_year}${shared}<br>${esc(d.note)}${source}</li>`;
+    });
+    container.innerHTML = `<details><summary>Included units (${new Set(records.map(d => d.unit_id)).size})</summary>
+      <p>These rules apply to affiliations in the selected years. <a href="../methodology.html">How credit is shared</a></p>
+      <ul>${items.join('')}</ul></details>`;
+  } catch {
+    unitIndex = undefined;
+    container.textContent = 'Could not load affiliation details.';
+  }
+}
+
 function detailRow(r, did) {
   const columns = tableColumns(typeof matchMedia === 'function' && matchMedia('(max-width: 600px)').matches);
   const result = app.result;
@@ -1246,6 +1285,7 @@ function detailRow(r, did) {
     `<table class="breakdown"><caption>Credit by research area</caption>` +
     `<thead><tr><th scope="col">Area</th><th scope="col" class="num">Rank</th><th scope="col" class="num"><abbr data-metric="adj-count" tabindex="0" title="Each paper is worth 1, split evenly among its authors and their institutions.">Adj. count</abbr></th><th scope="col" class="num"><abbr data-metric="papers" tabindex="0" title="Distinct papers with at least one author at this institution.">Papers</abbr></th></tr></thead>` +
     `<tbody>${body}</tbody></table>` +
+    (app.config.fieldId === 'biology' ? `<div data-units="${esc(r.id)}"></div>` : '') +
     `<p class="report"><a href="${esc(reportUrl({ name: r.name, id: r.id, page: typeof location === 'object' ? location.href : '' }))}" target="_blank" rel="noopener">Report a problem</a></p></td></tr>`;
 }
 

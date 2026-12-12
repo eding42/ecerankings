@@ -2,59 +2,31 @@
 
 :root {
   color-scheme: light dark;
-  --bg: #ffffff;
-  --field: #ffffff;
-  --text: #1f2328;
-  --text-2: #3d444d;
-  --muted: #59636e;
-  --faint: #8c959f;
-  --link: #1a56a8;
-  --link-visited: #5a3d9a;
-  --rule: #d8dee4;
-  --rule-soft: #eef1f4;
-  --rule-strong: #8c959f;
-  --stripe: #f6f8fa;
-  --hover: #eef3fa;
-  --button: #f6f8fa;
-  --button-hover: #e9edf1;
-  --error-bg: #fdf1f1;
-  --error-rule: #d1242f;
+  --bg: light-dark(#ffffff, #141619);
+  --field: light-dark(#ffffff, #1b1e22);
+  --text: light-dark(#1f2328, #e3e6ea);
+  --text-2: light-dark(#3d444d, #c3c8ce);
+  --muted: light-dark(#59636e, #9aa3ad);
+  --faint: light-dark(#8c959f, #7c858f);
+  --link: light-dark(#1a56a8, #79a8f0);
+  --link-visited: light-dark(#5a3d9a, #b49de0);
+  --rule: light-dark(#d8dee4, #2a2f35);
+  --rule-soft: light-dark(#eef1f4, #22262b);
+  --rule-strong: light-dark(#8c959f, #4b535c);
+  --stripe: light-dark(#f6f8fa, #1a1d21);
+  --hover: light-dark(#eef3fa, #1c2531);
+  --button: light-dark(#f6f8fa, #1f2328);
+  --button-hover: light-dark(#e9edf1, #292e34);
+  --error-bg: light-dark(#fdf1f1, #2b1719);
+  --error-rule: light-dark(#d1242f, #f0545c);
   /* Comparison series, in slot order. Validated for colour-vision deficiency. */
-  --up: #1a7f37;
-  --down: #c4262e;
-  --series-1: #1a56a8;
-  --series-2: #a75b29;
-  --series-3: #14946a;
-  --series-4: #a0367f;
+  --up: light-dark(#1a7f37, #3fb950);
+  --down: light-dark(#c4262e, #f0545c);
+  --series-1: light-dark(#1a56a8, #3987e5);
+  --series-2: light-dark(#a75b29, #c46a2e);
+  --series-3: light-dark(#14946a, #199e70);
+  --series-4: light-dark(#a0367f, #c0509a);
   --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #141619;
-    --field: #1b1e22;
-    --text: #e3e6ea;
-    --text-2: #c3c8ce;
-    --muted: #9aa3ad;
-    --faint: #7c858f;
-    --link: #79a8f0;
-    --link-visited: #b49de0;
-    --rule: #2a2f35;
-    --rule-soft: #22262b;
-    --rule-strong: #4b535c;
-    --stripe: #1a1d21;
-    --hover: #1c2531;
-    --button: #1f2328;
-    --button-hover: #292e34;
-    --error-bg: #2b1719;
-    --error-rule: #f0545c;
-    --up: #3fb950;
-    --down: #f0545c;
-    --series-1: #3987e5;
-    --series-2: #c46a2e;
-    --series-3: #199e70;
-    --series-4: #c0509a;
-  }
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -459,7 +431,8 @@ table.breakdown tr.zero { color: var(--faint); }
   .institution-totals dd { margin: 0; font-weight: 600; }
   table.breakdown { width: 100%; min-width: 0; margin-left: 0; table-layout: fixed; font-size: 12px; }
   table.breakdown th, table.breakdown td { padding: 7px 4px; overflow-wrap: anywhere; }
-  table.breakdown th:first-child { width: 48%; }
+  table.breakdown th:first-child { width: 38%; }
+  table.breakdown th:nth-child(2) { width: 15%; }
   table.breakdown .num { padding-left: 4px; }
   table.breakdown thead th { white-space: normal; }
 
@@ -591,4 +564,18 @@ table.breakdown tr.zero { color: var(--faint); }
   .cov thead th:last-child span:not(.visually-hidden) { right: 0; left: auto; }
   .cov td .cov-key { display: block; width: 100%; }
   .cov-none { box-shadow: inset 0 0 0 1px var(--rule-strong); }
+}
+
+.site-header .theme-picker {
+  align-self: center;
+  min-height: 30px;
+  width: auto;
+  font-size: inherit;
+  padding: 3px 6px;
+}
+
+@media (min-width: 601px) and (max-width: 960px) {
+  .ranking > thead > tr > th, .ranking .inst-row > td { padding-inline: 4px; }
+  table.breakdown .num { padding-left: 6px; }
+  button.inst { overflow-wrap: anywhere; }
 }

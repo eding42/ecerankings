@@ -26,6 +26,8 @@ def data_files(site):
     """The published data files of one field's site, in the same layout for every field."""
     registry = json.loads((site / 'data/areas.json').read_text())
     public = ['data/areas.json', 'data/institutions.json', 'data/manifest.json']
+    if (site / 'data/institution-umbrellas.json').is_file():
+        public.append('data/institution-umbrellas.json')
     public += [f'data/{area}.json' for area in registry['areas']]
     for area, a_data in registry['areas'].items():
         for venue in a_data.get('venues', []):
@@ -94,7 +96,7 @@ def sister_files(site):
 CORE_FILES = [
     'core/engine.js', 'core/rank.js', 'core/rank-history.js', 'core/rank-history.css',
     'core/comparison.js', 'core/comparison.css', 'core/year-strip.js', 'core/year-strip.css',
-    'core/coverage.js', 'core/faculty.js', 'core/styles.css',
+    'core/theme.js', 'core/coverage.js', 'core/faculty.js', 'core/styles.css',
 ]
 
 

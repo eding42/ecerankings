@@ -63,7 +63,7 @@ for (const name of (process.env.ECE_BROWSERS || 'chromium').split(',')) {
     // remain real 404s; no substitute CSS, markup or ranking data is injected.
     const serveSite = async (route) => {
       const pathname = new URL(route.request().url()).pathname;
-      const filename = path.resolve(site, `.${pathname === '/' ? '/index.html' : pathname}`);
+      const filename = path.resolve(site, `.${pathname.endsWith('/') ? pathname + 'index.html' : pathname}`);
       assert.ok(filename.startsWith(site));
       try { await route.fulfill({ path: filename }); }
       catch { await route.fulfill({ status: 404, body: 'Not found' }); }
@@ -82,8 +82,8 @@ for (const name of (process.env.ECE_BROWSERS || 'chromium').split(',')) {
         await page.setViewportSize({ width, height: 844 });
         await assertFits(page);
         assert.equal(await page.locator('#areas-panel').evaluate((el) => el.open), width >= 900);
-        assert.equal(await page.locator('.ranking > thead th:visible').count(), width <= 600 ? 3 : 5);
-        assert.equal(await page.locator('#area-count').textContent(), '17 of 19');
+        assert.equal(await page.locator('.ranking > thead th:visible').count(), width <= 600 ? 3 : 7);
+        assert.equal(await page.locator('#area-count').textContent(), '19 of 20');
         assert.deepEqual(await page.locator('.inst-row').evaluateAll((rows) =>
           rows.map((row) => [row.querySelector('.inst').textContent, row.querySelector('.score').textContent])), initialRows);
         if (width <= 600) {
@@ -103,15 +103,15 @@ for (const name of (process.env.ECE_BROWSERS || 'chromium').split(',')) {
       await page.locator('.inst').first().tap();
       assert.equal(await page.locator('.inst').first().getAttribute('aria-expanded'), 'true');
       assert.equal(await page.locator('.institution-totals:visible').count(), 1);
-      assert.equal(await page.locator('.breakdown thead th:visible').count(), 3);
-      assert.equal(await page.locator('.breakdown tbody tr').count(), 17);
+      assert.equal(await page.locator('.breakdown thead th:visible').count(), 4);
+      assert.equal(await page.locator('.breakdown tbody tr').count(), 19);
       await assertFits(page);
       await page.locator('.inst-row').first().evaluate((el) => el.scrollIntoView({ block: 'start' }));
       await screenshot(page, `${name}-390-details`);
       await page.setViewportSize({ width: 320, height: 667 });
       await assertFits(page);
       await page.setViewportSize({ width: 900, height: 667 });
-      assert.equal(await page.locator('.detail > td').getAttribute('colspan'), '5');
+      assert.equal(await page.locator('.detail > td').getAttribute('colspan'), '7');
       await assertFits(page);
       await page.setViewportSize({ width: 320, height: 667 });
       assert.equal(await page.locator('.detail > td').getAttribute('colspan'), '3');
@@ -138,7 +138,7 @@ for (const name of (process.env.ECE_BROWSERS || 'chromium').split(',')) {
       await screenshot(page, `${name}-390-areas`);
       await page.locator('[data-select="none"]').tap();
       assert.equal(await page.locator('.inst-row').count(), 0);
-      assert.equal(await page.locator('#area-count').textContent(), '0 of 19');
+      assert.equal(await page.locator('#area-count').textContent(), '0 of 20');
       assert.equal(await page.locator('#export').isDisabled(), true);
       assert.equal(await page.locator('#pager').isVisible(), false);
       await page.locator('[data-select="defaults"]').tap();
@@ -249,6 +249,21 @@ for (const name of (process.env.ECE_BROWSERS || 'chromium').split(',')) {
           await sub.setViewportSize({ width: 390, height: 844 });
           const overflow = await sub.evaluate(() => document.documentElement.scrollWidth - innerWidth);
           assert.ok(overflow <= 1, `${slug} overflows at 390px by ${overflow}px`);
+          const picker = sub.getByLabel('Color theme');
+          await sub.emulateMedia({ colorScheme: 'light' });
+          await picker.selectOption('dark');
+          await sub.reload();
+          assert.equal(await picker.inputValue(), 'dark');
+          assert.equal(await sub.evaluate(() => getComputedStyle(document.documentElement).colorScheme), 'dark');
+          await picker.selectOption('system');
+          assert.equal(await sub.evaluate(() => getComputedStyle(document.documentElement).colorScheme), 'light');
+          if (slug !== 'coverage') await ready(sub);
+          if (slug === 'biology') {
+            await sub.locator('.inst').filter({ hasText: 'Stanford University' }).first().click();
+            await sub.locator('[data-units] summary').click();
+            assert.match(await sub.locator('[data-units]').innerText(), /Stanford Health Care/);
+            await assertFits(sub);
+          }
           await screenshot(sub, `${name}-${slug}-390`);
         } finally { await sub.close(); }
       }
