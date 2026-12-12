@@ -7,6 +7,7 @@ Static, OpenAlex/Crossref-based research rankings with a Python data pipeline.
 - Read [docs/methodology.md](docs/methodology.md) before substantive work. Change ranking methodology, area taxonomy, or venue-inclusion policy only with explicit user approval.
 - This file is canonical. `CLAUDE.md` is an `@AGENTS.md` import; edit this file instead.
 - Use existing planning documents for scope/design changes; keep routine progress in chat.
+- Use the active harness’s built-in tools, such as T3 Code’s browser and preview, before installing tools like Playwright for the same task.
 - When editing skills, edit `.agents/skills/` only (`.gemini/skills/` and `.claude/skills/` symlink there).
 
 ## Working rules
